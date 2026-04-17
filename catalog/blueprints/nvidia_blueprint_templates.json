@@ -1,0 +1,385 @@
+[
+  {
+    "template_id": "bp_template_vss_video_summary",
+    "blueprint_id": "nvidia_vss_video_summarization",
+    "workload_family": "multimodal_video_summary",
+    "input_profile_schema": {
+      "required": [
+        "video_duration_seconds",
+        "chunk_size_seconds",
+        "target_summary_style"
+      ],
+      "optional": [
+        "num_parallel_videos",
+        "audio_enabled",
+        "graph_rag_enabled",
+        "burst_mode"
+      ]
+    },
+    "batching_mode": "chunked_dynamic_batching",
+    "availability_profile": "24x7_optional",
+    "stages": [
+      {
+        "stage_id": "ingest",
+        "role_id": "video_io_role",
+        "resource_profile": "io_cpu_decode"
+      },
+      {
+        "stage_id": "vlm_chunk_analysis",
+        "role_id": "vlm_role",
+        "resource_profile": "gpu_vlm_batchable"
+      },
+      {
+        "stage_id": "rag_context",
+        "role_id": "retrieval_role",
+        "resource_profile": "gpu_or_cpu_retrieval_optional"
+      },
+      {
+        "stage_id": "summary_generation",
+        "role_id": "llm_role",
+        "resource_profile": "gpu_llm_prefill_decode"
+      }
+    ],
+    "reference_perf_anchor": "Use VSS health-eval metrics as calibration anchor for chunked summarization.",
+    "language_override_strategy": {
+      "supported": true,
+      "primary_roles": [
+        "llm_role",
+        "retrieval_role"
+      ],
+      "notes": "For Hungarian, prioritize replacing summary-generation and retrieval roles first."
+    },
+    "visualization_defaults": {
+      "primary_charts": [
+        "e2e_latency_vs_video_duration",
+        "gpu_memory_vs_parallel_videos",
+        "chunk_latency_breakdown"
+      ],
+      "decision_cards": [
+        "max_parallel_videos",
+        "p50_latency",
+        "safe_gpu_utilization",
+        "queue_growth_risk"
+      ]
+    }
+  },
+  {
+    "template_id": "bp_template_warehouse_2d",
+    "blueprint_id": "nvidia_vss_warehouse_2d",
+    "workload_family": "streaming_video_detection",
+    "input_profile_schema": {
+      "required": [
+        "num_streams",
+        "fps",
+        "resolution_profile"
+      ],
+      "optional": [
+        "num_rois",
+        "num_tripwires",
+        "scene_complexity_index",
+        "alert_text_enabled"
+      ]
+    },
+    "batching_mode": "microbatch_by_frame_window",
+    "availability_profile": "24x7_required",
+    "stages": [
+      {
+        "stage_id": "decode_preprocess",
+        "role_id": "detector_role",
+        "resource_profile": "cpu_decode_gpu_preprocess"
+      },
+      {
+        "stage_id": "detection",
+        "role_id": "detector_role",
+        "resource_profile": "gpu_vision_realtime"
+      },
+      {
+        "stage_id": "tracking_analytics",
+        "role_id": "tracking_role",
+        "resource_profile": "cpu_gpu_mixed"
+      },
+      {
+        "stage_id": "optional_reporting",
+        "role_id": "event_reasoning_role",
+        "resource_profile": "gpu_llm_optional"
+      }
+    ],
+    "reference_perf_anchor": "Use published p50 latency on RTX6000pro/DGX Spark/IGX Thor as baseline anchor.",
+    "language_override_strategy": {
+      "supported": true,
+      "primary_roles": [
+        "event_reasoning_role"
+      ],
+      "notes": "Detection remains language-agnostic; only alert/reporting stages usually need Hungarian."
+    },
+    "visualization_defaults": {
+      "primary_charts": [
+        "streams_vs_latency",
+        "streams_vs_gpu_utilization",
+        "roi_tripwire_sensitivity"
+      ],
+      "decision_cards": [
+        "max_streams",
+        "p50_e2e_latency",
+        "safe_headroom",
+        "drop_risk"
+      ]
+    }
+  },
+  {
+    "template_id": "bp_template_warehouse_2d_agents",
+    "blueprint_id": "nvidia_vss_warehouse_2d_agents",
+    "workload_family": "agentic_video_analytics",
+    "input_profile_schema": {
+      "required": [
+        "num_streams",
+        "fps",
+        "operator_queries_per_minute"
+      ],
+      "optional": [
+        "chat_enabled",
+        "incident_review_enabled",
+        "shared_gpu_mode",
+        "remote_nim_mode"
+      ]
+    },
+    "batching_mode": "realtime_plus_asynchronous_agent_queries",
+    "availability_profile": "24x7_required",
+    "stages": [
+      {
+        "stage_id": "stream_analytics",
+        "role_id": "detector_role",
+        "resource_profile": "gpu_vision_realtime"
+      },
+      {
+        "stage_id": "incident_understanding",
+        "role_id": "vlm_role",
+        "resource_profile": "gpu_vlm_bursty"
+      },
+      {
+        "stage_id": "operator_response",
+        "role_id": "llm_role",
+        "resource_profile": "gpu_llm_interactive"
+      }
+    ],
+    "reference_perf_anchor": "Use 4-stream/30fps DGX Spark p50 baseline for agent-enabled profile.",
+    "language_override_strategy": {
+      "supported": true,
+      "primary_roles": [
+        "vlm_role",
+        "llm_role"
+      ],
+      "notes": "Replace llm_role first for Hungarian operator-facing chat and summaries."
+    },
+    "visualization_defaults": {
+      "primary_charts": [
+        "stream_load_vs_chat_load",
+        "shared_gpu_mode_impact",
+        "incident_queue_growth"
+      ],
+      "decision_cards": [
+        "max_streams_with_agents",
+        "chat_p95_latency",
+        "gpu_sharing_risk",
+        "recommended_gpu_mode"
+      ]
+    }
+  },
+  {
+    "template_id": "bp_template_warehouse_3d",
+    "blueprint_id": "nvidia_vss_warehouse_3d",
+    "workload_family": "multi_camera_3d_video_analytics",
+    "input_profile_schema": {
+      "required": [
+        "num_streams",
+        "fps",
+        "camera_groups"
+      ],
+      "optional": [
+        "calibration_quality_score",
+        "scene_complexity_index",
+        "incident_reporting_enabled"
+      ]
+    },
+    "batching_mode": "synchronized_multi_camera_windows",
+    "availability_profile": "24x7_required",
+    "stages": [
+      {
+        "stage_id": "multicam_decode",
+        "role_id": "multicam_perception_role",
+        "resource_profile": "cpu_decode_gpu_preprocess"
+      },
+      {
+        "stage_id": "3d_perception",
+        "role_id": "multicam_perception_role",
+        "resource_profile": "gpu_multicam_heavy"
+      },
+      {
+        "stage_id": "analytics",
+        "role_id": "tracking_role",
+        "resource_profile": "cpu_gpu_mixed"
+      },
+      {
+        "stage_id": "optional_reporting",
+        "role_id": "reporting_role",
+        "resource_profile": "gpu_llm_optional"
+      }
+    ],
+    "reference_perf_anchor": "Use Sparse4D p50 baselines from published Warehouse 3D profile.",
+    "language_override_strategy": {
+      "supported": true,
+      "primary_roles": [
+        "reporting_role"
+      ],
+      "notes": "Hungarian normally matters in reports, not 3D perception."
+    },
+    "visualization_defaults": {
+      "primary_charts": [
+        "camera_groups_vs_latency",
+        "fps_vs_capacity",
+        "calibration_quality_sensitivity"
+      ],
+      "decision_cards": [
+        "max_camera_groups",
+        "p50_e2e_latency",
+        "calibration_risk",
+        "safe_utilization"
+      ]
+    }
+  },
+  {
+    "template_id": "bp_template_rag",
+    "blueprint_id": "nvidia_rag_blueprint",
+    "workload_family": "enterprise_rag",
+    "input_profile_schema": {
+      "required": [
+        "queries_per_second",
+        "avg_context_docs",
+        "avg_prompt_tokens"
+      ],
+      "optional": [
+        "multimodal_queries_enabled",
+        "pdf_parse_enabled",
+        "audio_ingest_enabled",
+        "target_language"
+      ]
+    },
+    "batching_mode": "continuous_query_batching",
+    "availability_profile": "business_critical",
+    "stages": [
+      {
+        "stage_id": "retrieve_embed",
+        "role_id": "embedding_role",
+        "resource_profile": "gpu_embedding_batchable"
+      },
+      {
+        "stage_id": "rerank",
+        "role_id": "reranker_role",
+        "resource_profile": "gpu_rerank_batchable"
+      },
+      {
+        "stage_id": "optional_parse",
+        "role_id": "parse_role",
+        "resource_profile": "gpu_parse_bursty"
+      },
+      {
+        "stage_id": "generate_answer",
+        "role_id": "llm_role",
+        "resource_profile": "gpu_llm_prefill_decode"
+      },
+      {
+        "stage_id": "optional_vlm",
+        "role_id": "vlm_role",
+        "resource_profile": "gpu_vlm_optional"
+      }
+    ],
+    "reference_perf_anchor": "Use default service-to-GPU mapping and deployment characteristics as base topology.",
+    "language_override_strategy": {
+      "supported": true,
+      "primary_roles": [
+        "embedding_role",
+        "reranker_role",
+        "llm_role"
+      ],
+      "notes": "For Hungarian, swap retrieval roles before or together with the LLM."
+    },
+    "visualization_defaults": {
+      "primary_charts": [
+        "qps_vs_latency",
+        "context_tokens_vs_gpu_memory",
+        "component_gpu_map_heatmap"
+      ],
+      "decision_cards": [
+        "max_qps",
+        "p95_latency",
+        "retrieval_quality_risk",
+        "gpu_map_efficiency"
+      ]
+    }
+  },
+  {
+    "template_id": "bp_template_aiq",
+    "blueprint_id": "nvidia_aiq_research_agent",
+    "workload_family": "agentic_research",
+    "input_profile_schema": {
+      "required": [
+        "concurrent_agent_runs",
+        "avg_research_depth",
+        "avg_docs_per_run"
+      ],
+      "optional": [
+        "rag_enabled",
+        "web_search_enabled",
+        "human_in_the_loop_enabled",
+        "target_language"
+      ]
+    },
+    "batching_mode": "asynchronous_long_running_jobs",
+    "availability_profile": "business_critical",
+    "stages": [
+      {
+        "stage_id": "orchestration",
+        "role_id": "orchestrator_llm_role",
+        "resource_profile": "gpu_llm_interactive"
+      },
+      {
+        "stage_id": "shallow_research",
+        "role_id": "shallow_research_role",
+        "resource_profile": "gpu_llm_bursty"
+      },
+      {
+        "stage_id": "deep_research",
+        "role_id": "deep_research_role",
+        "resource_profile": "gpu_llm_long_context"
+      },
+      {
+        "stage_id": "optional_rag",
+        "role_id": "rag_role",
+        "resource_profile": "componentized_rag_optional"
+      }
+    ],
+    "reference_perf_anchor": "Use Enterprise RA cluster validation as topology anchor, then simulate agent concurrency and report depth.",
+    "language_override_strategy": {
+      "supported": true,
+      "primary_roles": [
+        "orchestrator_llm_role",
+        "deep_research_role",
+        "rag_role"
+      ],
+      "notes": "For Hungarian, both agent reasoning and retrieval should be localized."
+    },
+    "visualization_defaults": {
+      "primary_charts": [
+        "concurrent_runs_vs_completion_time",
+        "research_depth_vs_cost",
+        "rag_on_off_comparison"
+      ],
+      "decision_cards": [
+        "safe_concurrent_runs",
+        "completion_time_p50",
+        "cluster_headroom",
+        "report_quality_risk"
+      ]
+    }
+  }
+]

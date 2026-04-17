@@ -1,0 +1,751 @@
+[
+  {
+    "blueprint_id": "nvidia_vss_video_summarization",
+    "name": "NVIDIA VSS Video Summarization Workflow",
+    "vendor": "nvidia",
+    "source": "docs_blueprint",
+    "category": "video_understanding",
+    "short_description": "Long-video summarization and event extraction pipeline with VIOS, VLM and LLM orchestration.",
+    "supports_large_server_deployment": true,
+    "reference_deployments": [
+      {
+        "deployment_id": "vss_health_eval_h100_pcie",
+        "hardware_label": "8x NVIDIA H100 PCIe (example profiling run)",
+        "hardware_class": "8gpu_server",
+        "gpu_topology": "8x PCIe GPUs; example split 4x LLM + 4x shared VLM/embedding/reranker from older VSS performance docs",
+        "workload_input": {
+          "video_duration_seconds": 180,
+          "chunk_size_seconds": 30,
+          "num_chunks": 6,
+          "mode": "summarization"
+        },
+        "performance": {
+          "e2e_latency_seconds_example": 20.33,
+          "vlm_pipeline_latency_seconds_example": 10.46,
+          "context_rag_latency_seconds_example": 9.29,
+          "decode_latency_seconds_example": 8.94,
+          "vlm_latency_seconds_example": 8.42
+        },
+        "notes": "Numbers are from VSS health-eval example metrics and should be treated as a calibration baseline, not a universal promise."
+      }
+    ],
+    "pipeline_roles": [
+      {
+        "role_id": "video_io_role",
+        "role_type": "video_io_storage",
+        "replaceable": false,
+        "default_model_reference": "VIOS",
+        "allowed_model_kinds": [
+          "service"
+        ],
+        "language_sensitive": false,
+        "notes": "Video ingestion and storage layer."
+      },
+      {
+        "role_id": "vlm_role",
+        "role_type": "vision_language_model",
+        "replaceable": true,
+        "default_model_reference": "default VLM in VSS deployment",
+        "allowed_model_kinds": [
+          "huggingface_vlm",
+          "nim_vlm",
+          "api_vlm"
+        ],
+        "language_sensitive": true,
+        "notes": "Can be replaced if the substitute supports chunked long-video interpretation."
+      },
+      {
+        "role_id": "llm_role",
+        "role_type": "language_model",
+        "replaceable": true,
+        "default_model_reference": "Nemotron LLM (NIM)",
+        "allowed_model_kinds": [
+          "huggingface_llm",
+          "nim_llm",
+          "api_llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Primary reasoning and summary generation role; Hungarian-friendly models should be allowed here."
+      },
+      {
+        "role_id": "retrieval_role",
+        "role_type": "context_rag",
+        "replaceable": true,
+        "default_model_reference": "Context-aware RAG stack",
+        "allowed_model_kinds": [
+          "rag_stack",
+          "embedding_model",
+          "reranker_model"
+        ],
+        "language_sensitive": true,
+        "notes": "May be disabled or swapped depending on workflow."
+      }
+    ],
+    "supports_model_substitution": true,
+    "substitution_policy": {
+      "role_based": true,
+      "hf_supported": true,
+      "language_override_supported": true,
+      "required_capabilities_by_role": {
+        "vlm_role": [
+          "video_or_frame_reasoning",
+          "sufficient_context_window_or_chunking"
+        ],
+        "llm_role": [
+          "tool_orchestrated_summary",
+          "multilingual_or_target_language_support"
+        ],
+        "retrieval_role": [
+          "embedding_compatibility",
+          "reranking_if_enabled"
+        ]
+      },
+      "risk_notes": [
+        "Changing VLM can shift token volume and chunk latency significantly.",
+        "Changing LLM affects summary quality, latency and language coverage.",
+        "For Hungarian output, replace the default LLM with a Hungarian-capable model or an LLM known to handle Hungarian well."
+      ]
+    },
+    "simulation_tags": [
+      "24x7",
+      "batchable",
+      "long_video",
+      "multimodal",
+      "agentic_optional"
+    ],
+    "known_limitations": [
+      "Shared GPU mode validation is limited on some GPUs and model combinations.",
+      "Chunk size and video duration heavily affect latency and token usage."
+    ],
+    "source_urls": [
+      "https://docs.nvidia.com/vss/3.1.0/agent-workflow-lvs.html",
+      "https://docs.nvidia.com/vss/2.4.0/content/vss_observability.html",
+      "https://docs.nvidia.com/vss/2.4.1/content/optimal_topology.html",
+      "https://docs.nvidia.com/vss/3.1.0/prerequisites.html",
+      "https://build.nvidia.com/nvidia/video-search-and-summarization/blueprintcard"
+    ]
+  },
+  {
+    "blueprint_id": "nvidia_vss_warehouse_2d",
+    "name": "NVIDIA VSS Warehouse 2D Vision AI Profile",
+    "vendor": "nvidia",
+    "source": "docs_blueprint",
+    "category": "video_analytics",
+    "short_description": "Single-camera warehouse analytics pipeline with RT-DETR, tracking and behavior analytics.",
+    "supports_large_server_deployment": true,
+    "reference_deployments": [
+      {
+        "deployment_id": "rtx6000pro_3x30fps",
+        "hardware_label": "RTX6000pro + AMD EPYC 9124 16-Core",
+        "hardware_class": "1gpu_or_edge_server",
+        "gpu_topology": "single RTX6000pro",
+        "workload_input": {
+          "num_streams": 3,
+          "fps": 30,
+          "detector_model": "RT-DETR"
+        },
+        "performance": {
+          "video_pipeline_p50_ms": 44,
+          "behavior_pipeline_p50_ms": 33,
+          "e2e_p50_ms": 77
+        }
+      },
+      {
+        "deployment_id": "dgx_spark_3x30fps",
+        "hardware_label": "NVIDIA DGX Spark + ARM Cortex-X925/A725 20-Core",
+        "hardware_class": "reference_appliance",
+        "gpu_topology": "DGX Spark integrated",
+        "workload_input": {
+          "num_streams": 3,
+          "fps": 30,
+          "detector_model": "RT-DETR"
+        },
+        "performance": {
+          "video_pipeline_p50_ms": 50,
+          "behavior_pipeline_p50_ms": 32,
+          "e2e_p50_ms": 82
+        }
+      },
+      {
+        "deployment_id": "igx_thor_3x30fps",
+        "hardware_label": "NVIDIA IGX Thor + ARM 14-Core",
+        "hardware_class": "industrial_edge_appliance",
+        "gpu_topology": "IGX Thor integrated",
+        "workload_input": {
+          "num_streams": 3,
+          "fps": 30,
+          "detector_model": "RT-DETR"
+        },
+        "performance": {
+          "video_pipeline_p50_ms": 89,
+          "behavior_pipeline_p50_ms": 36,
+          "e2e_p50_ms": 125
+        }
+      }
+    ],
+    "pipeline_roles": [
+      {
+        "role_id": "detector_role",
+        "role_type": "vision_detector",
+        "replaceable": true,
+        "default_model_reference": "RT-DETR",
+        "allowed_model_kinds": [
+          "huggingface_vision_detector",
+          "tao_export",
+          "nim_cv"
+        ],
+        "language_sensitive": false,
+        "notes": "Primary object detection stage."
+      },
+      {
+        "role_id": "tracking_role",
+        "role_type": "tracking_analytics",
+        "replaceable": false,
+        "default_model_reference": "behavior analytics pipeline",
+        "allowed_model_kinds": [
+          "service"
+        ],
+        "language_sensitive": false,
+        "notes": "Tracking and rule-based analytics microservices."
+      },
+      {
+        "role_id": "event_reasoning_role",
+        "role_type": "optional_llm",
+        "replaceable": true,
+        "default_model_reference": "none",
+        "allowed_model_kinds": [
+          "huggingface_llm",
+          "nim_llm",
+          "api_llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Optional narrative/event explanation layer for localized outputs."
+      }
+    ],
+    "supports_model_substitution": true,
+    "substitution_policy": {
+      "role_based": true,
+      "hf_supported": true,
+      "language_override_supported": true,
+      "required_capabilities_by_role": {
+        "detector_role": [
+          "warehouse_or_equivalent_detection_domain",
+          "real_time_throughput"
+        ],
+        "event_reasoning_role": [
+          "multilingual_generation_if_enabled"
+        ]
+      },
+      "risk_notes": [
+        "Detector swaps change stream capacity directly.",
+        "Hungarian requirements typically matter only for optional alert text or explanation stages, not the detector."
+      ]
+    },
+    "simulation_tags": [
+      "24x7",
+      "realtime",
+      "streaming",
+      "video_detection",
+      "batch_microbatch"
+    ],
+    "known_limitations": [
+      "Latency varies with object count, ROIs, tripwires and machine load.",
+      "Changing hardware or stream count requires coordinated config tuning."
+    ],
+    "source_urls": [
+      "https://docs.nvidia.com/vss/latest/warehouse-docs/2D-profile.html",
+      "https://docs.nvidia.com/vss/latest/models/rt-detr.html",
+      "https://docs.nvidia.com/vss/3.1.0/prerequisites.html"
+    ]
+  },
+  {
+    "blueprint_id": "nvidia_vss_warehouse_2d_agents",
+    "name": "NVIDIA VSS Warehouse 2D Vision AI with Agents Profile",
+    "vendor": "nvidia",
+    "source": "docs_blueprint",
+    "category": "video_analytics",
+    "short_description": "Warehouse 2D profile with RT-DETR plus agentic UI, chat and optional LLM/VLM layers.",
+    "supports_large_server_deployment": true,
+    "reference_deployments": [
+      {
+        "deployment_id": "dgx_spark_4x30fps_agents",
+        "hardware_label": "NVIDIA DGX Spark + ARM Cortex-X925/A725 20-Core",
+        "hardware_class": "reference_appliance",
+        "gpu_topology": "DGX Spark integrated",
+        "workload_input": {
+          "num_streams": 4,
+          "fps": 30,
+          "detector_model": "RT-DETR"
+        },
+        "performance": {
+          "video_pipeline_p50_ms": 56,
+          "behavior_pipeline_p50_ms": 24,
+          "e2e_p50_ms": 80
+        }
+      }
+    ],
+    "pipeline_roles": [
+      {
+        "role_id": "detector_role",
+        "role_type": "vision_detector",
+        "replaceable": true,
+        "default_model_reference": "RT-DETR",
+        "allowed_model_kinds": [
+          "huggingface_vision_detector",
+          "tao_export",
+          "nim_cv"
+        ],
+        "language_sensitive": false,
+        "notes": "Real-time detector."
+      },
+      {
+        "role_id": "vlm_role",
+        "role_type": "vision_language_model",
+        "replaceable": true,
+        "default_model_reference": "default VLM NIM",
+        "allowed_model_kinds": [
+          "huggingface_vlm",
+          "nim_vlm",
+          "api_vlm"
+        ],
+        "language_sensitive": true,
+        "notes": "Used for richer incident understanding and multimodal incident analysis."
+      },
+      {
+        "role_id": "llm_role",
+        "role_type": "language_model",
+        "replaceable": true,
+        "default_model_reference": "default LLM NIM",
+        "allowed_model_kinds": [
+          "huggingface_llm",
+          "nim_llm",
+          "api_llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Chat, alert summarization and operator-facing explanations."
+      }
+    ],
+    "supports_model_substitution": true,
+    "substitution_policy": {
+      "role_based": true,
+      "hf_supported": true,
+      "language_override_supported": true,
+      "required_capabilities_by_role": {
+        "vlm_role": [
+          "image_or_clip_reasoning"
+        ],
+        "llm_role": [
+          "target_language_generation",
+          "tool_use_if_agent_features_enabled"
+        ]
+      },
+      "risk_notes": [
+        "Shared-GPU validation is limited for non-default LLM/VLM combinations on some GPUs.",
+        "For Hungarian operator UIs, the llm_role should be replaced explicitly."
+      ]
+    },
+    "simulation_tags": [
+      "24x7",
+      "realtime",
+      "agentic_ui",
+      "video_analytics",
+      "multimodal"
+    ],
+    "known_limitations": [
+      "On H100 and RTX PRO 6000 Blackwell, only default NIMs were tested in shared GPU mode.",
+      "On some platforms local NIMs are not supported and remote NIMs are required."
+    ],
+    "source_urls": [
+      "https://docs.nvidia.com/vss/latest/warehouse-docs/2D-profile-with-agents.html",
+      "https://docs.nvidia.com/vss/latest/warehouse-docs/Known-Limitations.html",
+      "https://docs.nvidia.com/vss/3.1.0/prerequisites.html"
+    ]
+  },
+  {
+    "blueprint_id": "nvidia_vss_warehouse_3d",
+    "name": "NVIDIA VSS Warehouse 3D Vision AI Profile",
+    "vendor": "nvidia",
+    "source": "docs_blueprint",
+    "category": "video_analytics",
+    "short_description": "Multi-camera 3D warehouse analytics with Sparse4D and behavior analytics.",
+    "supports_large_server_deployment": true,
+    "reference_deployments": [
+      {
+        "deployment_id": "rtx6000pro_4x30fps_sparse4d",
+        "hardware_label": "RTX6000pro + AMD EPYC 9124 16-Core",
+        "hardware_class": "1gpu_or_edge_server",
+        "gpu_topology": "single RTX6000pro",
+        "workload_input": {
+          "num_streams": 4,
+          "fps": 30,
+          "detector_model": "Sparse4D"
+        },
+        "performance": {
+          "video_pipeline_p50_ms": 48,
+          "behavior_pipeline_p50_ms": 27,
+          "e2e_p50_ms": 75
+        }
+      },
+      {
+        "deployment_id": "dgx_spark_4x15fps_sparse4d",
+        "hardware_label": "NVIDIA DGX Spark + ARM Cortex-X925/A725 20-Core",
+        "hardware_class": "reference_appliance",
+        "gpu_topology": "DGX Spark integrated",
+        "workload_input": {
+          "num_streams": 4,
+          "fps": 15,
+          "detector_model": "Sparse4D"
+        },
+        "performance": {
+          "video_pipeline_p50_ms": 91,
+          "behavior_pipeline_p50_ms": 23,
+          "e2e_p50_ms": 114
+        }
+      },
+      {
+        "deployment_id": "igx_thor_4x15fps_sparse4d",
+        "hardware_label": "NVIDIA IGX Thor + ARM 14-Core",
+        "hardware_class": "industrial_edge_appliance",
+        "gpu_topology": "IGX Thor integrated",
+        "workload_input": {
+          "num_streams": 4,
+          "fps": 15,
+          "detector_model": "Sparse4D"
+        },
+        "performance": {
+          "video_pipeline_p50_ms": 106,
+          "behavior_pipeline_p50_ms": 23,
+          "e2e_p50_ms": 129
+        }
+      }
+    ],
+    "pipeline_roles": [
+      {
+        "role_id": "multicam_perception_role",
+        "role_type": "multi_camera_3d_perception",
+        "replaceable": true,
+        "default_model_reference": "Sparse4D",
+        "allowed_model_kinds": [
+          "huggingface_multicam_model",
+          "tao_export",
+          "custom_onnx"
+        ],
+        "language_sensitive": false,
+        "notes": "Primary 3D perception model."
+      },
+      {
+        "role_id": "tracking_role",
+        "role_type": "tracking_analytics",
+        "replaceable": false,
+        "default_model_reference": "behavior analytics pipeline",
+        "allowed_model_kinds": [
+          "service"
+        ],
+        "language_sensitive": false,
+        "notes": "Analytics over tracks and events."
+      },
+      {
+        "role_id": "reporting_role",
+        "role_type": "optional_llm",
+        "replaceable": true,
+        "default_model_reference": "none",
+        "allowed_model_kinds": [
+          "huggingface_llm",
+          "nim_llm",
+          "api_llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Optional incident reporting or Hungarian-language summary stage."
+      }
+    ],
+    "supports_model_substitution": true,
+    "substitution_policy": {
+      "role_based": true,
+      "hf_supported": true,
+      "language_override_supported": true,
+      "required_capabilities_by_role": {
+        "multicam_perception_role": [
+          "supports_multi_camera_geometry_or_equivalent"
+        ],
+        "reporting_role": [
+          "multilingual_generation_if_enabled"
+        ]
+      },
+      "risk_notes": [
+        "3D perception substitutions can alter camera-count scaling and calibration assumptions.",
+        "This blueprint is more sensitive to scene geometry and calibration quality than 2D."
+      ]
+    },
+    "simulation_tags": [
+      "24x7",
+      "realtime",
+      "multi_camera",
+      "3d_perception",
+      "warehouse"
+    ],
+    "known_limitations": [
+      "Latency varies with object count, ROIs, tripwires and machine load.",
+      "Calibration and synchronization are operational constraints."
+    ],
+    "source_urls": [
+      "https://docs.nvidia.com/vss/latest/warehouse-docs/3D-profile.html",
+      "https://docs.nvidia.com/vss/3.1.0/prerequisites.html"
+    ]
+  },
+  {
+    "blueprint_id": "nvidia_rag_blueprint",
+    "name": "NVIDIA RAG Blueprint",
+    "vendor": "nvidia",
+    "source": "docs_blueprint",
+    "category": "multimodal_rag",
+    "short_description": "Modular self-hosted enterprise RAG pipeline with swappable LLM, embedding, ranking, VLM and parsing services.",
+    "supports_large_server_deployment": true,
+    "reference_deployments": [
+      {
+        "deployment_id": "rag_self_hosted_default_gpu_map",
+        "hardware_label": "Self-hosted multi-GPU deployment",
+        "hardware_class": "multi_gpu_server",
+        "gpu_topology": "Default docs GPU mapping: GPU0 shared by embedding/ranking/ocr/vectorstore; GPU1 LLM; GPU5 optional VLM",
+        "workload_input": {
+          "query_mode": "text_rag_or_multimodal_rag",
+          "deployment": "self_hosted"
+        },
+        "performance": {
+          "storage_free_disk_gb_required": 200,
+          "first_time_deploy_minutes_min": 15,
+          "first_time_deploy_minutes_max": 30
+        },
+        "notes": "These are deployment characteristics rather than p50 latency benchmarks."
+      }
+    ],
+    "pipeline_roles": [
+      {
+        "role_id": "llm_role",
+        "role_type": "language_model",
+        "replaceable": true,
+        "default_model_reference": "nim-llm-ms",
+        "allowed_model_kinds": [
+          "huggingface_llm",
+          "nim_llm",
+          "api_llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Main answer-generation model."
+      },
+      {
+        "role_id": "embedding_role",
+        "role_type": "text_embedding_model",
+        "replaceable": true,
+        "default_model_reference": "nemotron-embedding-ms",
+        "allowed_model_kinds": [
+          "huggingface_embedding",
+          "nim_embedding",
+          "api_embedding"
+        ],
+        "language_sensitive": true,
+        "notes": "Swap for multilingual/Hungarian-friendly retrieval as needed."
+      },
+      {
+        "role_id": "reranker_role",
+        "role_type": "reranker_model",
+        "replaceable": true,
+        "default_model_reference": "nemotron-ranking-ms",
+        "allowed_model_kinds": [
+          "huggingface_reranker",
+          "nim_reranker",
+          "api_reranker"
+        ],
+        "language_sensitive": true,
+        "notes": "Strongly impacts retrieval quality in Hungarian."
+      },
+      {
+        "role_id": "vlm_role",
+        "role_type": "vision_language_model",
+        "replaceable": true,
+        "default_model_reference": "nemo-vlm-microservice",
+        "allowed_model_kinds": [
+          "huggingface_vlm",
+          "nim_vlm",
+          "api_vlm"
+        ],
+        "language_sensitive": true,
+        "notes": "Optional multimodal query role."
+      },
+      {
+        "role_id": "parse_role",
+        "role_type": "document_parse_stack",
+        "replaceable": true,
+        "default_model_reference": "Nemotron Parse + OCR/page/table/graphics stack",
+        "allowed_model_kinds": [
+          "parse_stack",
+          "ocr_model",
+          "layout_model"
+        ],
+        "language_sensitive": true,
+        "notes": "Document ingestion stack can be customized for PDFs and images."
+      }
+    ],
+    "supports_model_substitution": true,
+    "substitution_policy": {
+      "role_based": true,
+      "hf_supported": true,
+      "language_override_supported": true,
+      "required_capabilities_by_role": {
+        "embedding_role": [
+          "target_language_embedding_quality"
+        ],
+        "reranker_role": [
+          "target_language_reranking_quality"
+        ],
+        "llm_role": [
+          "target_language_generation",
+          "chosen_context_window"
+        ],
+        "parse_role": [
+          "document_layout_or_ocr_support_if_used"
+        ]
+      },
+      "risk_notes": [
+        "Retrieval quality can drop sharply if embedding and reranker are not strong on Hungarian.",
+        "Component placement and shared-GPU defaults affect capacity; a substitute model may require a different GPU map."
+      ]
+    },
+    "simulation_tags": [
+      "rag",
+      "batch_ingest",
+      "interactive_query",
+      "multimodal_optional",
+      "componentized"
+    ],
+    "known_limitations": [
+      "Self-hosted deployments require significant disk for model downloads and cache.",
+      "Multiple services share a GPU by default, so substitutions can force a remap."
+    ],
+    "source_urls": [
+      "https://docs.nvidia.com/rag/latest/readme.html",
+      "https://docs.nvidia.com/rag/latest/service-port-gpu-reference.html",
+      "https://docs.nvidia.com/rag/latest/accuracy_perf.html"
+    ]
+  },
+  {
+    "blueprint_id": "nvidia_aiq_research_agent",
+    "name": "NVIDIA AI-Q Research Agent Blueprint",
+    "vendor": "nvidia",
+    "source": "enterprise_reference_architecture",
+    "category": "agentic_research",
+    "short_description": "Long-running, graph-based research agent blueprint with optional RAG subsystem and cluster sizing guidance.",
+    "supports_large_server_deployment": true,
+    "reference_deployments": [
+      {
+        "deployment_id": "era_2_8_5_200_rtx6000bse",
+        "hardware_label": "Enterprise RA 2-8-5-200 on RTX PRO 6000 BSE",
+        "hardware_class": "cluster_pattern",
+        "gpu_topology": "Enterprise Reference Architecture cluster pattern 2-8-5-200",
+        "workload_input": {
+          "use_case": "deep_research_agent",
+          "human_in_the_loop_used_in_perf_tests": false
+        },
+        "performance": {
+          "validated_on_cluster_pattern": "2-8-5-200"
+        },
+        "notes": "Reference architecture provides sizing and scaling guidance; workload-level throughput must still be calibrated."
+      }
+    ],
+    "pipeline_roles": [
+      {
+        "role_id": "orchestrator_llm_role",
+        "role_type": "language_model",
+        "replaceable": true,
+        "default_model_reference": "Meta Llama 70B NIM or other configured agent LLM",
+        "allowed_model_kinds": [
+          "huggingface_llm",
+          "nim_llm",
+          "api_llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Intent routing, orchestration and answer generation."
+      },
+      {
+        "role_id": "shallow_research_role",
+        "role_type": "agent_worker",
+        "replaceable": true,
+        "default_model_reference": "Configured shallow research agent",
+        "allowed_model_kinds": [
+          "agent_profile",
+          "huggingface_llm",
+          "nim_llm",
+          "api_llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Fast bounded research path."
+      },
+      {
+        "role_id": "deep_research_role",
+        "role_type": "agent_worker",
+        "replaceable": true,
+        "default_model_reference": "Configured deep research agent",
+        "allowed_model_kinds": [
+          "agent_profile",
+          "huggingface_llm",
+          "nim_llm",
+          "api_llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Multi-step iterative research path."
+      },
+      {
+        "role_id": "rag_role",
+        "role_type": "rag_stack",
+        "replaceable": true,
+        "default_model_reference": "NVIDIA RAG Blueprint (optional)",
+        "allowed_model_kinds": [
+          "rag_stack",
+          "embedding_model",
+          "reranker_model",
+          "llm"
+        ],
+        "language_sensitive": true,
+        "notes": "Optional retrieval subsystem."
+      }
+    ],
+    "supports_model_substitution": true,
+    "substitution_policy": {
+      "role_based": true,
+      "hf_supported": true,
+      "language_override_supported": true,
+      "required_capabilities_by_role": {
+        "orchestrator_llm_role": [
+          "tool_use_or_agent_control",
+          "target_language_generation"
+        ],
+        "deep_research_role": [
+          "long_context_or_iterative_reasoning",
+          "citations_or_report_generation"
+        ],
+        "rag_role": [
+          "target_language_retrieval_quality_if_enabled"
+        ]
+      },
+      "risk_notes": [
+        "Replacing agent LLMs changes token economics, concurrency and research depth behavior.",
+        "If Hungarian is a requirement, both the agent LLM and any attached RAG components should be swapped deliberately."
+      ]
+    },
+    "simulation_tags": [
+      "agentic",
+      "long_running",
+      "interactive",
+      "report_generation",
+      "cluster_scale"
+    ],
+    "known_limitations": [
+      "Published tests in the reference architecture excluded human-in-the-loop.",
+      "Sizing guidance is cluster-oriented and should be translated to node-level simulations carefully."
+    ],
+    "source_urls": [
+      "https://build.nvidia.com/nvidia/aiq",
+      "https://docs.nvidia.com/enterprise-reference-architectures/ai-q-research-agent-blueprint.pdf",
+      "https://docs.nvidia.com/enterprise-reference-architectures/index.html"
+    ]
+  }
+]

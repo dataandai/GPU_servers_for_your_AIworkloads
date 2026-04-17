@@ -1,0 +1,2085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM VRAM & Inference Scenario Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#080c14;--surface:#0f1520;--surface2:#151d2c;--surface3:#1c2738;
+  --border:#253040;--border-hover:#35485e;
+  --text:#f0f4f8;--text-dim:#a0b0c4;--text-muted:#607080;
+  --accent:#0ea5e9;--accent-hover:#38bdf8;--accent-glow:rgba(14,165,233,.12);
+  --green:#34d399;--green-bg:rgba(52,211,153,.12);
+  --yellow:#fbbf24;--yellow-bg:rgba(251,191,36,.12);
+  --red:#f87171;--red-bg:rgba(248,113,113,.12);
+  --blue:#60a5fa;--blue-bg:rgba(96,165,250,.12);
+  --radius:12px;--radius-lg:18px;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.app{max-width:1440px;margin:0 auto;padding:20px}
+.header{text-align:center;padding:36px 0 28px}
+.header h1{font-size:2.1rem;font-weight:800;background:linear-gradient(135deg,#0ea5e9,#38bdf8,#67e8f9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-0.5px}
+.header p{color:var(--text-dim);margin-top:10px;font-size:.96rem;line-height:1.6}
+.badge{display:inline-block;background:var(--accent-glow);border:1px solid rgba(14,165,233,.3);color:var(--accent-hover);padding:5px 14px;border-radius:20px;font-size:.75rem;font-weight:600;margin-top:14px;letter-spacing:.4px}
+.tabs{display:flex;gap:4px;background:var(--surface);border-radius:var(--radius-lg);padding:4px;margin-bottom:28px;border:1px solid var(--border)}
+.tab{flex:1;padding:14px;text-align:center;border-radius:12px;cursor:pointer;font-weight:600;font-size:.92rem;color:var(--text-dim);transition:all .2s}
+.tab:hover{color:var(--text);background:var(--surface2)}
+.tab.active{background:var(--accent);color:#fff;box-shadow:0 4px 15px rgba(14,165,233,.35)}
+.tab-content{display:none}.tab-content.active{display:block}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;margin-bottom:18px;transition:border-color .2s}
+.card:hover{border-color:var(--border-hover)}
+.card-title{font-size:1.06rem;font-weight:700;margin-bottom:15px;display:flex;align-items:center;gap:10px}
+.card-subtitle{font-size:.84rem;color:var(--text-dim);margin:-4px 0 18px 0;line-height:1.6}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.form-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:980px){.form-grid,.form-grid-3{grid-template-columns:1fr}}
+.form-group label{display:block;font-size:.8rem;font-weight:600;color:var(--text-dim);margin-bottom:6px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:11px 13px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:.9rem;font-family:'Inter',sans-serif;transition:all .2s;outline:none}
+.form-group textarea{min-height:92px;resize:vertical}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+.form-group select{cursor:pointer;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%238896b3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.inline-note{font-size:.78rem;color:var(--text-muted);margin-top:6px;line-height:1.55}
+.pill-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pill{padding:5px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:999px;font-size:.75rem;color:var(--text-dim)}
+.meta-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:12px}
+.meta-title{font-size:.82rem;font-weight:700;color:var(--accent-hover);margin-bottom:8px}
+.meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.meta-item{padding:8px 10px;background:rgba(255,255,255,.02);border-radius:8px}
+.meta-item .k{display:block;font-size:.7rem;color:var(--text-muted);margin-bottom:3px}
+.meta-item .v{font-size:.86rem;font-weight:600;line-height:1.45}
+.section{display:none}.section.active{display:block}
+.workload-section{display:none}.workload-section.active{display:block}
+.btn{padding:12px 26px;border-radius:var(--radius);font-weight:600;font-size:.9rem;cursor:pointer;transition:all .2s;border:none;font-family:'Inter',sans-serif}
+.btn-primary{background:linear-gradient(135deg,#0ea5e9,#06b6d4);color:#fff;box-shadow:0 4px 15px rgba(14,165,233,.35)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(14,165,233,.45)}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-group{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
+.yaml-output{background:#0d1117;border:1px solid var(--border);border-radius:var(--radius);padding:18px;font-family:'JetBrains Mono',monospace;font-size:.82rem;line-height:1.72;color:#c9d1d9;white-space:pre-wrap;max-height:640px;overflow-y:auto}
+.results-upload{border:2px dashed var(--border);border-radius:var(--radius-lg);padding:46px;text-align:center;cursor:pointer;transition:all .2s}
+.results-upload:hover{border-color:var(--accent);background:var(--accent-glow)}
+.results-upload input{display:none}
+.filter-bar{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap;align-items:center}
+.filter-bar select{padding:9px 30px 9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:.85rem;cursor:pointer;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%238896b3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.result-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;transition:all .2s}
+.result-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.rc-header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:14px}
+.rc-scenario{font-weight:700;font-size:.95rem;color:var(--text)}
+.rc-sub{font-size:.76rem;color:var(--text-dim);margin-top:4px;line-height:1.45}
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metric{padding:9px;background:var(--surface2);border-radius:8px}
+.metric-label{font-size:.7rem;color:var(--text-muted);font-weight:500}
+.metric-value{font-size:.98rem;font-weight:700;font-family:'JetBrains Mono',monospace;margin-top:2px}
+.risk-badge{padding:4px 12px;border-radius:20px;font-size:.7rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.risk-LOW{background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,.2)}
+.risk-MODERATE{background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(234,179,8,.2)}
+.risk-HIGH{background:#fb923c;color:#fff}
+.risk-CRITICAL{background:var(--red);color:#fff}
+.bar-chart{margin-top:12px}.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bar-label{font-size:.7rem;color:var(--text-dim);width:86px;text-align:right;flex-shrink:0}.bar-track{flex:1;height:20px;background:var(--surface2);border-radius:4px;overflow:hidden;position:relative}.bar-fill{height:100%;border-radius:4px;transition:width .5s ease;position:relative}.bar-fill.weights{background:linear-gradient(90deg,#0ea5e9,#38bdf8)}.bar-fill.kvcache{background:linear-gradient(90deg,#22c55e,#4ade80)}.bar-fill.overhead{background:linear-gradient(90deg,#f97316,#fb923c)}.bar-pct{font-size:.65rem;color:var(--text);font-weight:600;position:absolute;right:6px;top:50%;transform:translateY(-50%)}
+.notes-list{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.notes-list li{font-size:.78rem;color:var(--text-dim);margin-bottom:4px;list-style:none;padding-left:16px;position:relative}.notes-list li::before{content:"•";position:absolute;left:0;color:var(--accent)}
+.muted{color:var(--text-muted)}
+.role-binding-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:980px){.role-binding-grid{grid-template-columns:1fr}}
+.role-card{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface2)}
+.code-chip{font-family:'JetBrains Mono',monospace;font-size:.72rem;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--border);display:inline-block}
+.kv-list{display:flex;flex-direction:column;gap:8px}.kv-row{display:flex;justify-content:space-between;gap:12px;font-size:.83rem}.kv-row .k{color:var(--text-muted)}.kv-row .v{font-weight:600;text-align:right}.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:18px}.summary-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:16px}.summary-card h4{font-size:.8rem;color:var(--text-dim);margin-bottom:8px}.summary-card .big{font-size:1.35rem;font-weight:800;margin-bottom:4px}.summary-card .sub{font-size:.78rem;color:var(--text-muted);line-height:1.5}.compare-table-wrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2)}.compare-table{width:100%;border-collapse:collapse;font-size:.84rem}.compare-table th,.compare-table td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}.compare-table th{font-size:.76rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.04em;background:rgba(255,255,255,.02)}.compare-table tr:last-child td{border-bottom:none}.band-pill{display:inline-block;padding:4px 8px;border-radius:999px;font-size:.7rem;font-weight:700;border:1px solid var(--border)}.band-pill.FIT,.band-pill.SAFE_24X7{color:var(--green);background:var(--green-bg)}.band-pill.TUNE_OR_SCALE,.band-pill.RISKY{color:var(--yellow);background:var(--yellow-bg)}.band-pill.UPSIZE_REQUIRED,.band-pill.UNSUITABLE{color:var(--red);background:var(--red-bg)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>LLM VRAM & Inference Scenario Builder</h1>
+    <p>Dynamic Hugging Face model loading, a static hardware/software catalog, and Monte Carlo-based memory estimation in a single interface.</p>
+    <span class="badge">HF MODEL ID • 2/4/8 GPU NODES • DEPLOYMENT MODES</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="builder" onclick="switchTab('builder')">Capacity Builder</div>
+    <div class="tab" data-tab="blueprint" onclick="switchTab('blueprint')">Blueprint Workload</div>
+    <div class="tab" data-tab="results" onclick="switchTab('results')">View Results</div>
+  </div>
+
+  <div id="tab-builder" class="tab-content active">
+    <div class="card">
+      <div class="card-title">Basics and Model Source</div>
+      <div class="card-subtitle">Hardware and software stack options come from the built-in catalog. The model definition is dynamic: built-in, Hugging Face, or manual inline configuration.</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Scenario Name</label>
+          <input type="text" id="f_scenario_name" value="llm_catalog_scenario_01">
+        </div>
+        <div class="form-group">
+          <label>Model Source</label>
+          <select id="f_model_source" onchange="switchModelSource()">
+            <option value="huggingface" selected>Hugging Face</option>
+            <option value="builtin">Built-in Base Model</option>
+            <option value="inline">Inline Manual Model Config</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="model-section-huggingface" class="section active">
+        <div class="form-grid" style="margin-top:14px">
+          <div class="form-group">
+            <label>Hugging Face model_id</label>
+            <input type="text" id="hf_model_id" value="Qwen/Qwen3-235B-A22B">
+            <div class="inline-note">Example: meta-llama/Llama-3.1-70B-Instruct or mistralai/Mixtral-8x22B-Instruct-v0.1</div>
+          </div>
+          <div class="form-group">
+            <label>Revision / tag</label>
+            <input type="text" id="hf_revision" placeholder="main or commit hash">
+          </div>
+          <div class="form-group">
+            <label>Local Cache Only?</label>
+            <select id="hf_local_only">
+              <option value="false" selected>No</option>
+              <option value="true">Yes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Note</label>
+            <input type="text" id="hf_note" value="Dynamic model loading from Hugging Face">
+          </div>
+        </div>
+        <div class="btn-group" style="margin-top:12px">
+          <button class="btn btn-secondary" type="button" onclick="previewHuggingFaceModel(this)">Load Model Parameters</button>
+        </div>
+        <div id="hf-preview-meta" class="meta-box" style="display:none"></div>
+      </div>
+
+      <div id="model-section-builtin" class="section">
+        <div class="meta-box">
+          <div class="meta-title">Built-in Model</div>
+          <div class="inline-note">This is the legacy built-in base model path. It is useful when you need a quick smoke test without any network model fetch.</div>
+        </div>
+      </div>
+
+      <div id="model-section-inline" class="section">
+        <div class="form-grid-3" style="margin-top:14px">
+          <div class="form-group"><label>Name</label><input type="text" id="in_name" value="custom-llm"></div>
+          <div class="form-group"><label>Total Parameters (B)</label><input type="number" step="0.1" id="in_total_params" value="70"></div>
+          <div class="form-group"><label>Active Parameters (B)</label><input type="number" step="0.1" id="in_active_params" value="70"></div>
+          <div class="form-group"><label>Number of Layers</label><input type="number" id="in_layers" value="80"></div>
+          <div class="form-group"><label>Hidden size</label><input type="number" id="in_hidden_size" value="8192"></div>
+          <div class="form-group"><label>Head dim</label><input type="number" id="in_head_dim" value="128"></div>
+          <div class="form-group"><label>Attention Heads</label><input type="number" id="in_attn_heads" value="64"></div>
+          <div class="form-group"><label>KV Heads</label><input type="number" id="in_kv_heads" value="8"></div>
+          <div class="form-group"><label>Intermediate size</label><input type="number" id="in_intermediate" value="28672"></div>
+          <div class="form-group"><label>MoE intermediate size</label><input type="number" id="in_moe_intermediate" value="0"></div>
+          <div class="form-group"><label>Expert count</label><input type="number" id="in_num_experts" value="0"></div>
+          <div class="form-group"><label>Experts / token</label><input type="number" id="in_experts_per_tok" value="0"></div>
+          <div class="form-group"><label>Vocab size</label><input type="number" id="in_vocab" value="128256"></div>
+          <div class="form-group"><label>Max position embeddings</label><input type="number" id="in_max_pos" value="131072"></div>
+          <div class="form-group"><label>MoE Model?</label><select id="in_is_moe"><option value="false" selected>No</option><option value="true">Yes</option></select></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Hardware, Stack, and Deployment</div>
+      <div class="card-subtitle">Hardware options come from the seed catalog. You can filter by vendor and GPU count, and the UI will only offer compatible stacks and deployment profiles.</div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label>Vendor Filter</label>
+          <select id="f_hw_vendor_filter" onchange="refreshHardwareOptions()"></select>
+        </div>
+        <div class="form-group">
+          <label>GPU Count Filter</label>
+          <select id="f_hw_gpu_count_filter" onchange="refreshHardwareOptions()">
+            <option value="all">All</option>
+            <option value="2">2 GPU</option>
+            <option value="4">4 GPU</option>
+            <option value="8">8 GPU</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Hardware catalog ID</label>
+          <select id="f_hardware_catalog_id" onchange="onHardwareChanged()"></select>
+        </div>
+        <div class="form-group">
+          <label>Software stack</label>
+          <select id="f_software_stack_id" onchange="renderStackMeta()"></select>
+        </div>
+        <div class="form-group">
+          <label>Deployment Profile</label>
+          <select id="f_deployment_profile_id" onchange="renderDeploymentMeta()"></select>
+        </div>
+        <div class="form-group">
+          <label>Tensor parallel</label>
+          <select id="f_tp"></select>
+          <div class="inline-note">Available options follow the recommended TP values of the selected node.</div>
+        </div>
+      </div>
+      <div id="hardware-meta" class="meta-box"></div>
+      <div id="stack-meta" class="meta-box"></div>
+      <div id="deployment-meta" class="meta-box"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Inference and Memory Settings</div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label>Weight Quantization</label>
+          <select id="f_weight_precision">
+            <option value="int8" selected>INT8</option>
+            <option value="fp16">FP16</option>
+            <option value="bf16">BF16</option>
+            <option value="int4">INT4</option>
+            <option value="nvfp4">NVFP4</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>KV Cache Precision</label>
+          <select id="f_kv_cache_precision">
+            <option value="fp16" selected>FP16</option>
+            <option value="bf16">BF16</option>
+            <option value="fp8">FP8</option>
+            <option value="int8">INT8</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Runtime overhead (%)</label>
+          <input type="number" id="f_overhead" value="10" min="0" max="40" step="1">
+        </div>
+        <div class="form-group">
+          <label>Max VRAM Utilization (%)</label>
+          <input type="number" id="f_util" value="95" min="50" max="100" step="1">
+        </div>
+        <div class="form-group">
+          <label>Safety Headroom (%)</label>
+          <input type="number" id="f_headroom" value="5" min="0" max="20" step="1">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Workload Type</div>
+      <div class="form-group" style="max-width:480px">
+        <select id="f_workload_type" onchange="switchWorkload()">
+          <option value="fixeded_batch">Fixed Batch</option>
+          <option value="mixed_batch">Mixed Batch</option>
+          <option value="agentic" selected>Agentic</option>
+          <option value="hybrid">Hybrid</option>
+          <option value="human_in_the_loop">Human in the Loop</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="wl_fixeded_batch" class="workload-section">
+      <div class="card">
+        <div class="card-title">Fixed Batch</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Prompt Tokens</label><input type="number" id="fb_prompt" value="1200"></div>
+          <div class="form-group"><label>Max Output Tokens</label><input type="number" id="fb_output" value="500"></div>
+          <div class="form-group"><label>Parallel Jobs</label><input type="number" id="fb_jobs" value="10"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="wl_agentic" class="workload-section active">
+      <div class="card">
+        <div class="card-title">Agentic workload</div>
+        <div class="form-grid-3">
+          <div class="form-group"><label>Initial Prompt Tokens</label><input type="number" id="ag_prompt" value="1100"></div>
+          <div class="form-group"><label>Parallel Agents</label><input type="number" id="ag_agents" value="10"></div>
+          <div class="form-group"><label>Max turn</label><input type="number" id="ag_turns" value="10"></div>
+          <div class="form-group"><label>Tool Call Probability (%)</label><input type="number" id="ag_toolprob" value="70"></div>
+          <div class="form-group"><label>Tool Result Tokens</label><input type="number" id="ag_toolresult" value="400"></div>
+          <div class="form-group"><label>Assistant Response Tokens</label><input type="number" id="ag_response" value="250"></div>
+          <div class="form-group"><label>Stop Probability / Turn (%)</label><input type="number" id="ag_stop" value="15"></div>
+          <div class="form-group"><label>Max Tokens / Run</label><input type="number" id="ag_maxtoken" value="32768"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="wl_mixed_batch" class="workload-section">
+      <div class="card">
+        <div class="card-title">Mixed Batch Classes</div>
+        <div id="mixed-classes"></div>
+        <button class="btn btn-secondary" type="button" onclick="addMixedClass()" style="margin-top:12px">+ Add Class</button>
+      </div>
+    </div>
+
+    <div id="wl_hybrid" class="workload-section">
+      <div class="card">
+        <div class="card-title">Hybrid - Batch Section</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Prompt Tokens</label><input type="number" id="hy_prompt" value="1500"></div>
+          <div class="form-group"><label>Max Output Tokens</label><input type="number" id="hy_output" value="500"></div>
+          <div class="form-group"><label>Parallel Batch Jobs</label><input type="number" id="hy_jobs" value="5"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Hybrid - Agentic Section</div>
+        <div class="form-grid-3">
+          <div class="form-group"><label>Initial Prompt Tokens</label><input type="number" id="hy_ag_prompt" value="1000"></div>
+          <div class="form-group"><label>Parallel Agents</label><input type="number" id="hy_ag_agents" value="5"></div>
+          <div class="form-group"><label>Max turn</label><input type="number" id="hy_ag_turns" value="8"></div>
+          <div class="form-group"><label>Tool Call Probability (%)</label><input type="number" id="hy_ag_toolprob" value="70"></div>
+          <div class="form-group"><label>Tool Result Tokens</label><input type="number" id="hy_ag_tool" value="500"></div>
+          <div class="form-group"><label>Assistant Response Tokens</label><input type="number" id="hy_ag_resp" value="250"></div>
+          <div class="form-group"><label>Stop Probability (%)</label><input type="number" id="hy_ag_stop" value="20"></div>
+          <div class="form-group"><label>Max Tokens / Run</label><input type="number" id="hy_ag_max" value="16384"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="wl_human_in_the_loop" class="workload-section">
+      <div class="card">
+        <div class="card-title">Human in the Loop</div>
+        <div class="card-subtitle">For long-running sessions with continuously growing context.</div>
+        <div class="form-grid-3">
+          <div class="form-group"><label>System prompt tokenek</label><input type="number" id="hitl_system" value="2200"></div>
+          <div class="form-group"><label>Parallel Sessions</label><input type="number" id="hitl_sessions" value="5"></div>
+          <div class="form-group"><label>Min Rounds</label><input type="number" id="hitl_min_rounds" value="5"></div>
+          <div class="form-group"><label>Max Rounds</label><input type="number" id="hitl_max_rounds" value="30"></div>
+          <div class="form-group"><label>User message tokenek</label><input type="number" id="hitl_user" value="250"></div>
+          <div class="form-group"><label>Assistant response tokenek</label><input type="number" id="hitl_assistant" value="400"></div>
+          <div class="form-group"><label>Tool Call Probability (%)</label><input type="number" id="hitl_toolprob" value="60"></div>
+          <div class="form-group"><label>Tool call / round</label><input type="number" id="hitl_tool_calls" value="2"></div>
+          <div class="form-group"><label>Tool Output Tokens</label><input type="number" id="hitl_tool_output" value="650"></div>
+          <div class="form-group"><label>Context Summarization</label><select id="hitl_sum"><option value="false" selected>No</option><option value="true">Yes</option></select></div>
+          <div class="form-group"><label>Summarization trigger</label><input type="number" id="hitl_sum_trigger" value="16384"></div>
+          <div class="form-group"><label>Compression ratio</label><input type="number" step="0.05" id="hitl_sum_ratio" value="0.25"></div>
+          <div class="form-group"><label>Old turn pruning</label><select id="hitl_prune"><option value="false" selected>No</option><option value="true">Yes</option></select></div>
+          <div class="form-group"><label>Keep Last N Turns</label><input type="number" id="hitl_keep_turns" value="10"></div>
+          <div class="form-group"><label>Tool output truncation</label><select id="hitl_trunc"><option value="false" selected>No</option><option value="true">Yes</option></select></div>
+          <div class="form-group"><label>Tool truncation limit</label><input type="number" id="hitl_trunc_limit" value="1200"></div>
+          <div class="form-group"><label>Max context window</label><input type="number" id="hitl_context_window" value="32768"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Monte Carlo</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Monte Carlo Enabled</label><select id="f_mc"><option value="true" selected>Yes</option><option value="false">No</option></select></div>
+        <div class="form-group"><label>Iterations</label><input type="number" id="f_mc_iter" value="10000"></div>
+        <div class="form-group"><label>Random seed</label><input type="number" id="f_seed" value="42"></div>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" type="button" onclick="generateYAML()">Generate YAML</button>
+      <button class="btn btn-secondary" type="button" onclick="downloadYAML()">Download YAML</button>
+      <button class="btn btn-secondary" type="button" onclick="copyYAML(this)">Copy</button>
+      <button class="btn btn-primary" type="button" id="run-mc-btn" onclick="runMonteCarlo(this)">Run Monte Carlo</button>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-title">Generated YAML</div>
+      <div class="yaml-output" id="yaml-output">Click the "Generate YAML" button.</div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-title">Run Command</div>
+      <div class="yaml-output" id="run-command-output">The launch command will appear here after YAML generation.</div>
+      <div class="inline-note">In CLI mode, the JSON file name is automatically generated in `model_hardware_timestamp.json` format if you do not provide a dedicated `--json-out` path. To run from the UI buttons, start the local server with <code>python ui_server.py</code>.</div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-title">Run Status</div>
+      <div class="yaml-output" id="run-status-output">The run result and the generated result JSON file name will appear here.</div>
+    </div>
+  </div>
+
+  <div id="tab-blueprint" class="tab-content">
+    <div class="card">
+      <div class="card-title">Blueprint workload composer</div>
+      <div class="card-subtitle">The blueprint defines the pipeline skeleton and the anchor for reference measurements. Models can be swapped by role, so the same workload can be simulated with different language-specific models.</div>
+      <div class="form-grid-3">
+        <div class="form-group"><label>Scenario Name</label><input type="text" id="bp_scenario_name" value="blueprint_workload_01"></div>
+        <div class="form-group"><label>Blueprint</label><select id="bp_blueprint_id" onchange="onBlueprintChanged()"></select></div>
+        <div class="form-group"><label>Template</label><select id="bp_template_id" onchange="onBlueprintTemplateChanged()"></select></div>
+        <div class="form-group"><label>Target Language</label><select id="bp_language_code"><option value="hu">Hungarian</option><option value="en" selected>English</option><option value="de">German</option></select></div>
+        <div class="form-group"><label>Language Share</label><input type="number" step="0.05" min="0" max="1" id="bp_language_share" value="0.8"></div>
+        <div class="form-group"><label>Arrival rate / sec</label><input type="number" step="0.1" min="0.1" id="bp_arrival_rate" value="3"></div>
+        <div class="form-group"><label>SLA p95 latency (ms)</label><input type="number" step="50" min="100" id="bp_sla_latency" value="2200"></div>
+        <div class="form-group"><label>Monte Carlo Trials</label><input type="number" min="10" id="bp_mc_trials" value="40"></div>
+        <div class="form-group"><label>Time Horizon (sec)</label><input type="number" min="60" id="bp_horizon_sec" value="300"></div>
+        <div class="form-group"><label>Planning Profile</label><select id="bp_planning_profile"><option value="baseline" selected>Baseline</option><option value="safe_24x7">24/7 safe</option><option value="high_throughput">High throughput</option></select><div class="inline-note">Reserved capacity and target utilization policy change through this setting.</div></div>
+      </div>
+      <div id="bp-meta" class="meta-box"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Hardware, Stack, and Deployment</div>
+      <div class="form-grid-3">
+        <div class="form-group"><label>Hardware</label><select id="bp_hardware_catalog_id" onchange="onBlueprintHardwareChanged()"></select></div>
+        <div class="form-group"><label>Software stack</label><select id="bp_software_stack_id"></select></div>
+        <div class="form-group"><label>Deployment Profile</label><select id="bp_deployment_profile_id"></select></div>
+      </div>
+      <div id="bp-hardware-meta" class="meta-box"></div>
+      <div id="bp-stack-meta" class="meta-box"></div>
+      <div id="bp-deployment-meta" class="meta-box"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Model binding</div>
+      <div class="card-subtitle">You can provide custom HF models for blueprint roles in the override fields.</div>
+      <div id="bp-role-bindings" class="role-binding-grid"></div>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-primary" type="button" onclick="generateBlueprintYAML(this)">Generate Blueprint YAML</button>
+      <button class="btn btn-secondary" type="button" onclick="downloadBlueprintYAML(this)">Download YAML</button>
+      <button class="btn btn-secondary" type="button" onclick="copyBlueprintYAML(this)">Copy</button>
+      <button class="btn btn-primary" type="button" id="run-blueprint-btn" onclick="runBlueprintMonteCarlo(this)">Run Workload Simulation</button>
+    </div>
+    <div class="card" style="margin-top:20px"><div class="card-title">Generated Workload YAML</div><div class="yaml-output" id="bp-yaml-output">Select a blueprint, then generate the workload YAML.</div></div>
+    <div class="card" style="margin-top:20px"><div class="card-title">Run Status</div><div class="yaml-output" id="bp-run-status-output">The workload simulation result and the generated JSON file name will appear here.</div></div>
+  </div>
+
+  <div id="tab-results" class="tab-content">
+    <div class="results-upload" id="upload-area" onclick="document.getElementById('file-input').click()">
+      <input type="file" id="file-input" accept=".json" onchange="loadResults(event)">
+      <div style="font-size:1.35rem;margin-bottom:12px;color:var(--accent-hover);font-weight:700">JSON IMPORT</div>
+      <div style="font-weight:600;font-size:1.05rem">Load the results.json file</div>
+      <div class="inline-note">The results view also recognizes the hardware_catalog_id, model_id, software_stack_id, and deployment_profile_id fields.</div>
+    </div>
+
+    <div id="results-area" style="display:none">
+      <div id="procurement-summary"></div>
+      <div id="procurement-compare" style="margin-bottom:18px"></div>
+      <div class="filter-bar">
+        <select id="filter-hw" onchange="filterResults()"></select>
+        <select id="filter-model" onchange="filterResults()"></select>
+        <select id="filter-risk" onchange="filterResults()">
+          <option value="all">All Risk Levels</option>
+          <option value="LOW">LOW</option>
+          <option value="MODERATE">MODERATE</option>
+          <option value="HIGH">HIGH</option>
+          <option value="CRITICAL">CRITICAL</option>
+        </select>
+        <span id="results-count" style="color:var(--text-dim);font-size:.85rem;margin-left:auto"></span>
+      </div>
+      <div class="results-grid" id="results-grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const HARDWARE_CATALOG = {
+  "schema_version": "0.1",
+  "generated_at": "2026-04-11",
+  "records": [
+    {
+      "id": "dell_r770_2gpu_h200_nvl",
+      "vendor": "Dell",
+      "family": "PowerEdge R770",
+      "display_name": "Dell PowerEdge R770 — 2× H200 NVL",
+      "gpu_id": "nvidia_h200_nvl_141gb",
+      "gpu_count": 2,
+      "supported_gpu_counts_in_family": [
+        2
+      ],
+      "topology_class": "pcie5_plus_optional_2way_nvlink",
+      "server_class": "2u_enterprise",
+      "cpu_family": "Intel Xeon 6",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air",
+        "optional_dlc"
+      ],
+      "recommended_tp_values": [
+        1,
+        2
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu",
+        "vmware_vgpu_time_sliced",
+        "vmware_vgpu_mig"
+      ],
+      "notes": "Mainstream inference node. Good small/medium serving footprint.",
+      "source_urls": [
+        "https://www.delltechnologies.com/asset/en-my/products/servers/technical-support/poweredge-r770-technical-guide.pdf",
+        "https://infohub.delltechnologies.com/zh-cn/l/dell-ai-factory-with-nvdia-including-nvidia-gpus-and-spectrum-x-networking-platforms/compute-infrastructure-25/"
+      ]
+    },
+    {
+      "id": "dell_r770_2gpu_rtxpro6000",
+      "vendor": "Dell",
+      "family": "PowerEdge R770",
+      "display_name": "Dell PowerEdge R770 — 2× RTX PRO 6000 Blackwell SE",
+      "gpu_id": "nvidia_rtx_pro_6000_blackwell_se_96gb",
+      "gpu_count": 2,
+      "supported_gpu_counts_in_family": [
+        2
+      ],
+      "topology_class": "pcie5",
+      "server_class": "2u_enterprise",
+      "cpu_family": "Intel Xeon 6",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air",
+        "optional_dlc"
+      ],
+      "recommended_tp_values": [
+        1,
+        2
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu",
+        "vmware_vgpu_time_sliced",
+        "vmware_vgpu_mig"
+      ],
+      "notes": "Universal enterprise inference server; useful for mixed AI and VDI-ish studies too.",
+      "source_urls": [
+        "https://infohub.delltechnologies.com/en-sg/l/generative-ai-in-the-enterprise-with-nvidia-gpus-dell-networking-and-nvidia-software-stack/compute-infrastructure-21/",
+        "https://www.delltechnologies.com/asset/en-my/products/servers/technical-support/poweredge-r770-technical-guide.pdf"
+      ]
+    },
+    {
+      "id": "dell_xe8640_4gpu_h100_sxm",
+      "vendor": "Dell",
+      "family": "PowerEdge XE8640",
+      "display_name": "Dell PowerEdge XE8640 — 4× H100 SXM",
+      "gpu_id": "nvidia_h200_sxm5_141gb",
+      "gpu_count": 4,
+      "supported_gpu_counts_in_family": [
+        4
+      ],
+      "topology_class": "nvlink_4way",
+      "server_class": "4u_accelerated",
+      "cpu_family": "Intel Xeon",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        2,
+        4
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu"
+      ],
+      "notes": "Current repo can still treat this as a 4-way high-bandwidth reference node even if the public XE8640 example is H100-centric.",
+      "source_urls": [
+        "https://www.delltechnologies.com/asset/es-mx/products/servers/technical-support/poweredge-xe8640-spec-sheet.pdf",
+        "https://infohub.delltechnologies.com/en-sg/p/unlocking-deep-learning-training-performance-on-dell-poweredge-xe8640-servers-with-four-nvidia-h100-gpus/"
+      ]
+    },
+    {
+      "id": "dell_xe7740_8gpu_h200_nvl",
+      "vendor": "Dell",
+      "family": "PowerEdge XE7740",
+      "display_name": "Dell PowerEdge XE7740 — up to 8× H200 NVL",
+      "gpu_id": "nvidia_h200_nvl_141gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "pcie5",
+      "server_class": "4u_gpu_dense",
+      "cpu_family": "Intel Xeon 6",
+      "max_system_ram_tb": 4,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu",
+        "vmware_vgpu_time_sliced",
+        "vmware_vgpu_mig"
+      ],
+      "notes": "8-GPU PCIe dense server for enterprise inference.",
+      "source_urls": [
+        "https://www.delltechnologies.com/asset/en-nz/products/servers/technical-support/poweredge-xe7740-technical-guide.pdf",
+        "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-ai-factory-with-nvidia-rtx-pro-6000-on-dell-poweredge-servers-datasheet.pdf"
+      ]
+    },
+    {
+      "id": "dell_xe7740_8gpu_rtxpro6000",
+      "vendor": "Dell",
+      "family": "PowerEdge XE7740",
+      "display_name": "Dell PowerEdge XE7740 — up to 8× RTX PRO 6000 Blackwell SE",
+      "gpu_id": "nvidia_rtx_pro_6000_blackwell_se_96gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "pcie5",
+      "server_class": "4u_gpu_dense",
+      "cpu_family": "Intel Xeon 6",
+      "max_system_ram_tb": 4,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu",
+        "vmware_vgpu_time_sliced",
+        "vmware_vgpu_mig"
+      ],
+      "notes": "8-GPU PCIe Blackwell inference/graphics capable server.",
+      "source_urls": [
+        "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-ai-factory-with-nvidia-rtx-pro-6000-on-dell-poweredge-servers-datasheet.pdf",
+        "https://www.delltechnologies.com/asset/en-nz/products/servers/technical-support/poweredge-xe7740-technical-guide.pdf"
+      ]
+    },
+    {
+      "id": "dell_xe9680_8gpu_h200_sxm",
+      "vendor": "Dell",
+      "family": "PowerEdge XE9680",
+      "display_name": "Dell PowerEdge XE9680 — 8× H200 SXM5",
+      "gpu_id": "nvidia_h200_sxm5_141gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "nvswitch_8way",
+      "server_class": "6u_training_inference",
+      "cpu_family": "Intel Xeon",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air",
+        "dlc_variant"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal"
+      ],
+      "notes": "High-bandwidth 8-GPU flagship Dell node.",
+      "source_urls": [
+        "https://www.delltechnologies.com/asset/en-in/products/servers/technical-support/poweredge-xe9680-spec-sheet.pdf",
+        "https://www.delltechnologies.com/asset/en-ca/products/servers/technical-support/poweredge-xe9680-technical-guide.pdf"
+      ]
+    },
+    {
+      "id": "dell_xe9680_8gpu_mi300x",
+      "vendor": "Dell",
+      "family": "PowerEdge XE9680",
+      "display_name": "Dell PowerEdge XE9680 — 8× AMD MI300X",
+      "gpu_id": "amd_mi300x_oam_192gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "infinity_fabric_8way",
+      "server_class": "6u_training_inference",
+      "cpu_family": "Intel Xeon",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air",
+        "dlc_variant"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "amd_vllm_rocm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal"
+      ],
+      "notes": "Optional AMD path for ROCm/vLLM.",
+      "source_urls": [
+        "https://www.delltechnologies.com/asset/en-in/products/servers/technical-support/poweredge-xe9680-spec-sheet.pdf"
+      ]
+    },
+    {
+      "id": "hpe_dl385_gen11_2gpu_rtxpro6000",
+      "vendor": "HPE",
+      "family": "ProLiant DL385 Gen11",
+      "display_name": "HPE DL385 Gen11 — 2× RTX PRO 6000",
+      "gpu_id": "nvidia_rtx_pro_6000_blackwell_se_96gb",
+      "gpu_count": 2,
+      "supported_gpu_counts_in_family": [
+        2
+      ],
+      "topology_class": "pcie5",
+      "server_class": "2u_enterprise",
+      "cpu_family": "AMD EPYC 9004/9005",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        1,
+        2
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu",
+        "vmware_vgpu_time_sliced",
+        "vmware_vgpu_mig"
+      ],
+      "notes": "Compact AMD CPU based enterprise node.",
+      "source_urls": [
+        "https://www.hpe.com/emea_europe/en/compute/hpe-proliant-compute/dl385-gen11.html",
+        "https://www.hpe.com/psnow/doc/a50004300enw"
+      ]
+    },
+    {
+      "id": "hpe_dl380a_gen12_4gpu_h200",
+      "vendor": "HPE",
+      "family": "ProLiant DL380a Gen12",
+      "display_name": "HPE DL380a Gen12 — 4× H200/H100 NVL class",
+      "gpu_id": "nvidia_h200_nvl_141gb",
+      "gpu_count": 4,
+      "supported_gpu_counts_in_family": [
+        2,
+        4,
+        8
+      ],
+      "topology_class": "pcie5",
+      "server_class": "4u_gpu_scalable",
+      "cpu_family": "Intel Xeon 6",
+      "max_system_ram_tb": 8,
+      "cooling": [
+        "air",
+        "dlc"
+      ],
+      "recommended_tp_values": [
+        2,
+        4
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu"
+      ],
+      "notes": "Use same family for 4-way and 8-way HPE inference variants.",
+      "source_urls": [
+        "https://www.hpe.com/emea_europe/en/compute/hpe-proliant-compute/dl380a-gen12.html",
+        "https://www.hpe.com/psnow/doc/a00047453enw"
+      ]
+    },
+    {
+      "id": "hpe_dl380a_gen12_8gpu_rtxpro6000",
+      "vendor": "HPE",
+      "family": "ProLiant DL380a Gen12",
+      "display_name": "HPE DL380a Gen12 — 8× RTX PRO 6000 Blackwell SE",
+      "gpu_id": "nvidia_rtx_pro_6000_blackwell_se_96gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        2,
+        4,
+        8
+      ],
+      "topology_class": "pcie5",
+      "server_class": "4u_gpu_scalable",
+      "cpu_family": "Intel Xeon 6",
+      "max_system_ram_tb": 8,
+      "cooling": [
+        "air",
+        "dlc"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu"
+      ],
+      "notes": "8-way PCIe Blackwell inference node.",
+      "source_urls": [
+        "https://www.hpe.com/emea_europe/en/compute/hpe-proliant-compute/dl380a-gen12.html",
+        "https://www.hpe.com/psnow/doc/a00047453enw"
+      ]
+    },
+    {
+      "id": "supermicro_sys_322ga_nr_4gpu_h200_nvl",
+      "vendor": "Supermicro",
+      "family": "SYS-322GA-NR",
+      "display_name": "Supermicro SYS-322GA-NR — 4× H200 NVL",
+      "gpu_id": "nvidia_h200_nvl_141gb",
+      "gpu_count": 4,
+      "supported_gpu_counts_in_family": [
+        4
+      ],
+      "topology_class": "pcie5",
+      "server_class": "gpu_dense_enterprise",
+      "cpu_family": "Intel Xeon 6900 series",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        2,
+        4
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu",
+        "vmware_vgpu_time_sliced",
+        "vmware_vgpu_mig"
+      ],
+      "notes": "4-way PCIe enterprise platform from Supermicro GPU list.",
+      "source_urls": [
+        "https://www.supermicro.com/en/support/resources/gpu"
+      ]
+    },
+    {
+      "id": "supermicro_sys_422gl_fnr2_8gpu_h200_nvl",
+      "vendor": "Supermicro",
+      "family": "SYS-422GL-FNR2",
+      "display_name": "Supermicro SYS-422GL-FNR2 — 8× H200 NVL",
+      "gpu_id": "nvidia_h200_nvl_141gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "pcie5",
+      "server_class": "4u_gpu_dense",
+      "cpu_family": "Intel Xeon 6900",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu",
+        "vmware_vgpu_time_sliced",
+        "vmware_vgpu_mig"
+      ],
+      "notes": "8-way PCIe H200 NVL server.",
+      "source_urls": [
+        "https://www.supermicro.com/en/support/resources/gpu",
+        "https://www.supermicro.com/en/accelerators/nvidia/pcie-gpu"
+      ]
+    },
+    {
+      "id": "supermicro_sys_422gl_fnr2_8gpu_rtxpro6000",
+      "vendor": "Supermicro",
+      "family": "SYS-422GL-FNR2",
+      "display_name": "Supermicro SYS-422GL-FNR2 — 8× RTX PRO 6000 Blackwell SE",
+      "gpu_id": "nvidia_rtx_pro_6000_blackwell_se_96gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "pcie5",
+      "server_class": "4u_gpu_dense",
+      "cpu_family": "Intel Xeon 6900",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal",
+        "vm_passthrough_gpu",
+        "vmware_vgpu_time_sliced",
+        "vmware_vgpu_mig"
+      ],
+      "notes": "8-way PCIe Blackwell enterprise server.",
+      "source_urls": [
+        "https://www.supermicro.com/en/support/resources/gpu",
+        "https://www.supermicro.com/en/accelerators/nvidia/pcie-gpu"
+      ]
+    },
+    {
+      "id": "nvidia_dgx_h200_8gpu",
+      "vendor": "NVIDIA",
+      "family": "DGX H200",
+      "display_name": "NVIDIA DGX H200 — 8× H200",
+      "gpu_id": "nvidia_h200_sxm5_141gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "nvswitch_8way",
+      "server_class": "reference_ai_system",
+      "cpu_family": "Intel Xeon",
+      "max_system_ram_tb": null,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm",
+        "nvidia_dgx_enterprise_stack"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal"
+      ],
+      "notes": "Reference Hopper system for high-end inference baselines.",
+      "source_urls": [
+        "https://www.nvidia.com/en-us/data-center/h200/"
+      ]
+    },
+    {
+      "id": "nvidia_dgx_b200_8gpu",
+      "vendor": "NVIDIA",
+      "family": "DGX B200",
+      "display_name": "NVIDIA DGX B200 — 8× B200",
+      "gpu_id": "nvidia_b200_sxm_180gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "nvswitch_8way",
+      "server_class": "reference_ai_system",
+      "cpu_family": "Intel Xeon 8570",
+      "max_system_ram_tb": 4,
+      "cooling": [
+        "air"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm",
+        "nvidia_dgx_enterprise_stack"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal"
+      ],
+      "notes": "Blackwell reference system for next-gen inference baselines.",
+      "source_urls": [
+        "https://www.nvidia.com/en-us/data-center/dgx-b200/",
+        "https://docs.nvidia.com/dgx/dgxb200-user-guide/introduction-to-dgxb200.html"
+      ]
+    },
+    {
+      "id": "nvidia_dgx_b300_8gpu",
+      "vendor": "NVIDIA",
+      "family": "DGX B300",
+      "display_name": "NVIDIA DGX B300 — 8× B300 Blackwell Ultra",
+      "gpu_id": "nvidia_b300_sxm_288gb",
+      "gpu_count": 8,
+      "supported_gpu_counts_in_family": [
+        8
+      ],
+      "topology_class": "nvswitch_8way",
+      "server_class": "reference_ai_system",
+      "cpu_family": "Intel Xeon 6776P",
+      "max_system_ram_tb": 4,
+      "cooling": [
+        "air_or_busbar_variant"
+      ],
+      "recommended_tp_values": [
+        4,
+        8
+      ],
+      "software_stack_ids": [
+        "nvidia_vllm_cuda",
+        "nvidia_tensorrt_llm",
+        "nvidia_nim_llm",
+        "nvidia_dgx_enterprise_stack"
+      ],
+      "deployment_profile_ids": [
+        "bare_metal_container",
+        "k8s_bare_metal"
+      ],
+      "notes": "Newest reasoning-oriented NVIDIA reference system. Track carefully because public docs present aggregate memory differently.",
+      "source_urls": [
+        "https://www.nvidia.com/en-us/data-center/dgx-b300/",
+        "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "https://www.nvidia.com/en-us/data-center/hgx/"
+      ]
+    }
+  ]
+};
+const GPU_CATALOG = {
+  "schema_version": "0.1",
+  "generated_at": "2026-04-11",
+  "records": [
+    {
+      "id": "nvidia_h200_sxm5_141gb",
+      "vendor": "NVIDIA",
+      "family": "Hopper",
+      "model": "H200 SXM5",
+      "form_factor": "sxm5",
+      "memory_gb": 141,
+      "memory_type": "HBM3e",
+      "memory_bandwidth_gbps": 4800,
+      "interconnect_options": [
+        "nvlink_4",
+        "nvswitch"
+      ],
+      "mig_supported": true,
+      "mig_profiles": [
+        "1g.18gb",
+        "1g.35gb",
+        "2g.35gb",
+        "3g.71gb",
+        "4g.71gb",
+        "7g.141gb"
+      ],
+      "default_precision_targets": [
+        "fp16",
+        "bf16",
+        "fp8",
+        "int8",
+        "int4",
+        "nvfp4"
+      ],
+      "notes": "Use for HGX / DGX H200 class systems. Best fit for high-bandwidth TP serving.",
+      "source_urls": [
+        "https://www.nvidia.com/en-us/data-center/h200/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/"
+      ]
+    },
+    {
+      "id": "nvidia_h200_nvl_141gb",
+      "vendor": "NVIDIA",
+      "family": "Hopper",
+      "model": "H200 NVL",
+      "form_factor": "pcie",
+      "memory_gb": 141,
+      "memory_type": "HBM3e",
+      "memory_bandwidth_gbps": 4800,
+      "interconnect_options": [
+        "pcie5",
+        "nvlink_2way_optional"
+      ],
+      "mig_supported": true,
+      "mig_profiles": [
+        "1g.18gb",
+        "1g.35gb",
+        "2g.35gb",
+        "3g.71gb",
+        "4g.71gb",
+        "7g.141gb"
+      ],
+      "default_precision_targets": [
+        "fp16",
+        "bf16",
+        "fp8",
+        "int8",
+        "int4"
+      ],
+      "notes": "PCIe deployment option; useful in 2/4/8 GPU enterprise servers.",
+      "source_urls": [
+        "https://www.nvidia.com/en-us/data-center/h200/",
+        "https://www.delltechnologies.com/asset/nl-nl/products/servers/briefs-summaries/poweredge-server-gpu-matrix.pdf",
+        "https://www.hpe.com/psnow/doc/c04123180"
+      ]
+    },
+    {
+      "id": "nvidia_rtx_pro_6000_blackwell_se_96gb",
+      "vendor": "NVIDIA",
+      "family": "Blackwell",
+      "model": "RTX PRO 6000 Blackwell Server Edition",
+      "form_factor": "pcie",
+      "memory_gb": 96,
+      "memory_type": "GDDR7 ECC",
+      "memory_bandwidth_gbps": 1597,
+      "interconnect_options": [
+        "pcie5"
+      ],
+      "mig_supported": true,
+      "mig_profiles": [
+        "1/4_gpu_equivalent_via_mig"
+      ],
+      "max_mig_instances": 4,
+      "default_precision_targets": [
+        "fp16",
+        "bf16",
+        "fp8",
+        "int8",
+        "int4",
+        "nvfp4"
+      ],
+      "notes": "Enterprise inference and mixed AI/graphics capable; often found in mainstream 2U/4U servers.",
+      "source_urls": [
+        "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html"
+      ]
+    },
+    {
+      "id": "nvidia_b200_sxm_180gb",
+      "vendor": "NVIDIA",
+      "family": "Blackwell",
+      "model": "B200 SXM",
+      "form_factor": "sxm",
+      "memory_gb": 180,
+      "memory_type": "HBM3e",
+      "memory_bandwidth_gbps": 8000,
+      "interconnect_options": [
+        "nvlink_5",
+        "nvswitch_5"
+      ],
+      "mig_supported": true,
+      "mig_profiles": [
+        "1g.23gb",
+        "1g.45gb",
+        "2g.45gb",
+        "3g.90gb",
+        "4g.90gb",
+        "7g.180gb"
+      ],
+      "default_precision_targets": [
+        "fp16",
+        "bf16",
+        "fp8",
+        "int8",
+        "int4",
+        "nvfp4"
+      ],
+      "notes": "Reference Blackwell training/inference GPU for DGX/HGX B200 class systems.",
+      "source_urls": [
+        "https://www.nvidia.com/en-us/data-center/dgx-b200/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html",
+        "https://images.nvidia.com/aem-dam/Solutions/documents/HGX-B200-PCF-Summary.pdf"
+      ]
+    },
+    {
+      "id": "nvidia_b300_sxm_288gb",
+      "vendor": "NVIDIA",
+      "family": "Blackwell Ultra",
+      "model": "B300 Blackwell Ultra SXM",
+      "form_factor": "sxm",
+      "memory_gb": 288,
+      "memory_type": "HBM3e",
+      "memory_bandwidth_gbps": null,
+      "interconnect_options": [
+        "nvlink_5",
+        "nvswitch_5"
+      ],
+      "mig_supported": true,
+      "mig_profiles": [
+        "1g.34gb",
+        "1g.67gb",
+        "2g.67gb",
+        "3g.135gb",
+        "4g.135gb",
+        "7g.269gb"
+      ],
+      "default_precision_targets": [
+        "fp16",
+        "bf16",
+        "fp8",
+        "int8",
+        "int4",
+        "nvfp4"
+      ],
+      "notes": "Use as newest Blackwell Ultra reference class. Official pages disagree on aggregated memory presentation; store per-GPU memory directly.",
+      "source_urls": [
+        "https://www.nvidia.com/en-us/data-center/dgx-b300/",
+        "https://docs.nvidia.com/dgx/dgxb300-user-guide/introduction-to-dgxb300.html",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html"
+      ]
+    },
+    {
+      "id": "amd_mi300x_oam_192gb",
+      "vendor": "AMD",
+      "family": "CDNA3",
+      "model": "Instinct MI300X",
+      "form_factor": "oam",
+      "memory_gb": 192,
+      "memory_type": "HBM3",
+      "memory_bandwidth_gbps": 5325,
+      "interconnect_options": [
+        "infinity_fabric_oam"
+      ],
+      "mig_supported": false,
+      "mig_profiles": [],
+      "default_precision_targets": [
+        "fp16",
+        "bf16",
+        "fp8",
+        "int8"
+      ],
+      "notes": "Optional AMD reference for ROCm/vLLM path and Dell XE9680 AMD variant.",
+      "source_urls": [
+        "https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html",
+        "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf"
+      ]
+    }
+  ]
+};
+const SOFTWARE_STACKS = {
+  "schema_version": "0.1",
+  "generated_at": "2026-04-11",
+  "records": [
+    {
+      "id": "nvidia_vllm_cuda",
+      "framework": "vLLM",
+      "vendor_focus": "NVIDIA",
+      "runtime_family": "cuda_pytorch",
+      "supports_moe": true,
+      "supports_continuous_batching": true,
+      "supports_prefixed_caching": true,
+      "supports_chunked_prefill": true,
+      "supports_speculative_decoding": true,
+      "supports_mig": true,
+      "supports_time_sliced_vgpu": true,
+      "stack_components": [
+        "NVIDIA driver",
+        "CUDA",
+        "PyTorch CUDA",
+        "vLLM",
+        "NCCL"
+      ],
+      "notes": "Default open serving path on NVIDIA. Best general-purpose starting point for model experiments.",
+      "source_urls": [
+        "https://docs.vllm.ai/en/v0.12.0/getting_started/quickstart/",
+        "https://docs.vllm.ai/en/stable/configuration/optimization/"
+      ]
+    },
+    {
+      "id": "nvidia_tensorrt_llm",
+      "framework": "TensorRT-LLM",
+      "vendor_focus": "NVIDIA",
+      "runtime_family": "cuda_tensorrt",
+      "supports_moe": true,
+      "supports_continuous_batching": true,
+      "supports_prefixed_caching": true,
+      "supports_chunked_prefill": true,
+      "supports_speculative_decoding": true,
+      "supports_mig": true,
+      "supports_time_sliced_vgpu": true,
+      "stack_components": [
+        "NVIDIA driver",
+        "CUDA",
+        "TensorRT",
+        "TensorRT-LLM",
+        "NCCL"
+      ],
+      "notes": "High-performance NVIDIA-specific serving path. Treat support matrix as source of truth for exact GPU/model compatibility.",
+      "source_urls": [
+        "https://docs.nvidia.com/tensorrt-llm/index.html",
+        "https://docs.nvidia.com/deeplearning/tensorrt/latest/getting-started/support-matrix.html"
+      ]
+    },
+    {
+      "id": "nvidia_nim_llm",
+      "framework": "NVIDIA NIM LLM",
+      "vendor_focus": "NVIDIA",
+      "runtime_family": "containerized_managed",
+      "supports_moe": true,
+      "supports_continuous_batching": true,
+      "supports_prefixed_caching": true,
+      "supports_chunked_prefill": true,
+      "supports_speculative_decoding": true,
+      "supports_mig": true,
+      "supports_time_sliced_vgpu": true,
+      "stack_components": [
+        "NVIDIA AI Enterprise",
+        "NIM container",
+        "profile-based runtime"
+      ],
+      "notes": "Operationally simple path when the model and hardware SKU are in the NIM support matrix.",
+      "source_urls": [
+        "https://docs.nvidia.com/nim/large-language-models/latest/support-matrix.html",
+        "https://docs.nvidia.com/nim/large-language-models/latest/profiles.html"
+      ]
+    },
+    {
+      "id": "amd_vllm_rocm",
+      "framework": "vLLM",
+      "vendor_focus": "AMD",
+      "runtime_family": "rocm_pytorch",
+      "supports_moe": true,
+      "supports_continuous_batching": true,
+      "supports_prefixed_caching": true,
+      "supports_chunked_prefill": true,
+      "supports_speculative_decoding": true,
+      "supports_mig": false,
+      "supports_time_sliced_vgpu": false,
+      "stack_components": [
+        "ROCm",
+        "PyTorch ROCm",
+        "vLLM",
+        "optimized ROCm Docker"
+      ],
+      "notes": "Default AMD serving path for MI300X class systems.",
+      "source_urls": [
+        "https://rocm.docs.amd.com/en/latest/how-to/rocm-for-ai/inference/benchmark-docker/vllm.html",
+        "https://rocm.docs.amd.com/en/docs-6.3.1/how-to/rocm-for-ai/inference/vllm-benchmark.html"
+      ]
+    },
+    {
+      "id": "nvidia_dgx_enterprise_stack",
+      "framework": "DGX Software Stack",
+      "vendor_focus": "NVIDIA",
+      "runtime_family": "reference_platform_stack",
+      "supports_moe": true,
+      "supports_continuous_batching": true,
+      "supports_prefixed_caching": true,
+      "supports_chunked_prefill": true,
+      "supports_speculative_decoding": true,
+      "supports_mig": true,
+      "supports_time_sliced_vgpu": false,
+      "stack_components": [
+        "DGX OS",
+        "Docker Engine",
+        "NVIDIA Container Toolkit",
+        "NVIDIA AI Enterprise compatible stack"
+      ],
+      "notes": "Reference stack for DGX-class systems; use when you want a vendor reference environment in simulations.",
+      "source_urls": [
+        "https://docs.nvidia.com/dgx/dgx-os-7-user-guide/installing_on_ubuntu.html",
+        "https://docs.nvidia.com/ai-enterprise/release-8/latest/support/support-matrix-8/8.0.html"
+      ]
+    }
+  ]
+};
+const DEPLOYMENT_PROFILES = {
+  "schema_version": "0.1",
+  "generated_at": "2026-04-11",
+  "records": [
+    {
+      "id": "bare_metal_container",
+      "mode": "bare_metal",
+      "is_virtualized": false,
+      "gpu_partitioning": "none",
+      "scheduler_notes": "Best baseline for throughput and latency measurements.",
+      "throughput_adjustment_hint": 1.0,
+      "source_urls": []
+    },
+    {
+      "id": "k8s_bare_metal",
+      "mode": "kubernetes_on_bare_metal",
+      "is_virtualized": false,
+      "gpu_partitioning": "none",
+      "scheduler_notes": "Good default for production serving with orchestration overhead outside the critical GPU path.",
+      "throughput_adjustment_hint": 0.98,
+      "source_urls": []
+    },
+    {
+      "id": "vm_passthrough_gpu",
+      "mode": "virtual_machine_passthrough",
+      "is_virtualized": true,
+      "gpu_partitioning": "dedicated_full_gpu",
+      "scheduler_notes": "Useful when you want near-bare-metal isolation with whole GPU assignment.",
+      "throughput_adjustment_hint": 0.97,
+      "source_urls": []
+    },
+    {
+      "id": "vmware_vgpu_time_sliced",
+      "mode": "virtual_machine_vgpu",
+      "is_virtualized": true,
+      "gpu_partitioning": "time_sliced",
+      "scheduler_notes": "Best for bursty/shared environments; active VM can use the full GPU while idle neighbors yield capacity.",
+      "throughput_adjustment_hint": 0.75,
+      "source_urls": [
+        "https://www.vmware.com/techpapers/2022/vgpu-vs-mig-perf.html"
+      ]
+    },
+    {
+      "id": "vmware_vgpu_mig",
+      "mode": "virtual_machine_vgpu",
+      "is_virtualized": true,
+      "gpu_partitioning": "mig_backed",
+      "scheduler_notes": "Best for predictable QoS and strong isolation under concurrent steady multi-tenant load.",
+      "throughput_adjustment_hint": 0.65,
+      "source_urls": [
+        "https://www.vmware.com/techpapers/2022/vgpu-vs-mig-perf.html",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/"
+      ]
+    },
+    {
+      "id": "bare_metal_mig_partitioned",
+      "mode": "bare_metal",
+      "is_virtualized": false,
+      "gpu_partitioning": "mig",
+      "scheduler_notes": "Model as dedicated slice capacity rather than full-GPU serving; use when many small serving endpoints share one card.",
+      "throughput_adjustment_hint": 0.6,
+      "source_urls": [
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/"
+      ]
+    }
+  ]
+};
+
+const hardwareRecords = [...HARDWARE_CATALOG.records].sort((a,b)=>{
+  if (a.vendor !== b.vendor) return a.vendor.localeCompare(b.vendor, 'hu');
+  if (a.gpu_count !== b.gpu_count) return a.gpu_count - b.gpu_count;
+  return a.display_name.localeCompare(b.display_name, 'hu');
+});
+const gpuById = Object.fromEntries(GPU_CATALOG.records.map(r => [r.id, r]));
+const stackById = Object.fromEntries(SOFTWARE_STACKS.records.map(r => [r.id, r]));
+const deploymentById = Object.fromEntries(DEPLOYMENT_PROFILES.records.map(r => [r.id, r]));
+let blueprintRecords = [];
+let blueprintTemplates = [];
+let blueprintRoles = [];
+let blueprintBundles = {};
+let lastBlueprintYaml = '';
+
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  const target = document.getElementById('tab-'+name);
+  if (target) target.classList.add('active');
+}
+
+function switchModelSource(){
+  const source = document.getElementById('f_model_source').value;
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById('model-section-' + source);
+  if (target) target.classList.add('active');
+}
+
+function switchWorkload(){
+  const wl = document.getElementById('f_workload_type').value;
+  document.querySelectorAll('.workload-section').forEach(s=>s.classList.remove('active'));
+  const target = document.getElementById('wl_' + wl);
+  if (target) target.classList.add('active');
+}
+
+function populateVendorFilter(){
+  const vendors = [...new Set(hardwareRecords.map(r => r.vendor))];
+  const select = document.getElementById('f_hw_vendor_filter');
+  select.innerHTML = '<option value="all">Allen vendor</option>' + vendors.map(v => `<option value="${v}">${v}</option>`).join('');
+}
+
+function refreshHardwareOptions(){
+  const vendor = document.getElementById('f_hw_vendor_filter').value;
+  const gpuCount = document.getElementById('f_hw_gpu_count_filter').value;
+  let filtered = hardwareRecords;
+  if (vendor !== 'all') filtered = filtered.filter(r => r.vendor === vendor);
+  if (gpuCount !== 'all') filtered = filtered.filter(r => String(r.gpu_count) === gpuCount);
+
+  const select = document.getElementById('f_hardware_catalog_id');
+  const previous = select.value;
+  select.innerHTML = filtered.map(r => `<option value="${r.id}">${r.display_name}</option>`).join('');
+  if (filtered.some(r => r.id === previous)) select.value = previous;
+  onHardwareChanged();
+}
+
+function setTpOptions(values){
+  const select = document.getElementById('f_tp');
+  const unique = [...new Set((values && values.length ? values : [1,2,4,8]).map(Number).filter(Boolean))].sort((a,b)=>a-b);
+  const prev = select.value;
+  select.innerHTML = unique.map(v => `<option value="${v}">${v}</option>`).join('');
+  if (unique.map(String).includes(prev)) select.value = prev;
+  else if (unique.length) select.value = String(unique[unique.length - 1]);
+}
+
+function onHardwareChanged(){
+  const id = document.getElementById('f_hardware_catalog_id').value;
+  const record = hardwareRecords.find(r => r.id === id);
+  if (!record) return;
+  renderHardwareMeta(record);
+  refreshStackOptions(record);
+  refreshDeploymentOptions(record);
+  setTpOptions(record.recommended_tp_values || []);
+}
+
+function renderHardwareMeta(record){
+  const gpu = gpuById[record.gpu_id] || {};
+  const html = `
+    <div class="meta-title">Selected Hardware</div>
+    <div class="meta-grid">
+      <div class="meta-item"><span class="k">Catalog ID</span><span class="v">${record.id}</span></div>
+      <div class="meta-item"><span class="k">Vendor / Family</span><span class="v">${record.vendor} / ${record.family}</span></div>
+      <div class="meta-item"><span class="k">GPU</span><span class="v">${gpu.model || record.gpu_id}</span></div>
+      <div class="meta-item"><span class="k">GPU Count</span><span class="v">${record.gpu_count}</span></div>
+      <div class="meta-item"><span class="k">VRAM / GPU</span><span class="v">${gpu.memory_gb ?? 'n/a'} GB</span></div>
+      <div class="meta-item"><span class="k">Total GPU Memory</span><span class="v">${gpu.memory_gb ? (gpu.memory_gb * record.gpu_count).toFixed(0) : "n/a"} GB</span></div>
+      <div class="meta-item"><span class="k">Topology</span><span class="v">${record.topology_class || "n/a"}</span></div>
+      <div class="meta-item"><span class="k">Recommended TP</span><span class="v">${(record.recommended_tp_values || []).join(", ") || "n/a"}</span></div>
+    </div>
+    <div class="pill-row">
+      ${(record.cooling || []).map(x => `<span class="pill">${x}</span>`).join('')}
+      ${(gpu.default_precision_targets || []).map(x => `<span class="pill">${x}</span>`).join('')}
+    </div>
+    <div class="inline-note" style="margin-top:10px">${record.notes || ''}</div>
+  `;
+  document.getElementById('hardware-meta').innerHTML = html;
+}
+
+function refreshStackOptions(record){
+  const select = document.getElementById('f_software_stack_id');
+  const ids = record.software_stack_ids || [];
+  select.innerHTML = ids.map(id => {
+    const s = stackById[id];
+    return `<option value="${id}">${s ? s.framework + ' — ' + s.vendor_focus : id}</option>`;
+  }).join('');
+  renderStackMeta();
+}
+
+function renderStackMeta(){
+  const id = document.getElementById('f_software_stack_id').value;
+  const stack = stackById[id];
+  if (!stack) { document.getElementById('stack-meta').innerHTML = ''; return; }
+  document.getElementById('stack-meta').innerHTML = `
+    <div class="meta-title">Software stack</div>
+    <div class="meta-grid">
+      <div class="meta-item"><span class="k">Framework</span><span class="v">${stack.framework}</span></div>
+      <div class="meta-item"><span class="k">Vendor Focus</span><span class="v">${stack.vendor_focus}</span></div>
+      <div class="meta-item"><span class="k">Runtime family</span><span class="v">${stack.runtime_family}</span></div>
+      <div class="meta-item"><span class="k">MoE Support</span><span class="v">${stack.supports_moe ? "yes" : "no"}</span></div>
+    </div>
+    <div class="pill-row">${(stack.stack_components || []).map(x => `<span class="pill">${x}</span>`).join('')}</div>
+    <div class="inline-note" style="margin-top:10px">${stack.notes || ''}</div>
+  `;
+}
+
+function refreshDeploymentOptions(record){
+  const select = document.getElementById('f_deployment_profile_id');
+  const ids = record.deployment_profile_ids || [];
+  select.innerHTML = ids.map(id => {
+    const d = deploymentById[id];
+    return `<option value="${id}">${d ? d.display_name : id}</option>`;
+  }).join('');
+  renderDeploymentMeta();
+}
+
+function renderDeploymentMeta(){
+  const id = document.getElementById('f_deployment_profile_id').value;
+  const dep = deploymentById[id];
+  if (!dep) { document.getElementById('deployment-meta').innerHTML = ''; return; }
+  document.getElementById('deployment-meta').innerHTML = `
+    <div class="meta-title">Deployment Profile</div>
+    <div class="meta-grid">
+      <div class="meta-item"><span class="k">ID</span><span class="v">${dep.id}</span></div>
+      <div class="meta-item"><span class="k">Mode</span><span class="v">${dep.mode || "n/a"}</span></div>
+      <div class="meta-item"><span class="k">Virtualized</span><span class="v">${dep.is_virtualized ? "yes" : "no"}</span></div>
+      <div class="meta-item"><span class="k">GPU Partitioning</span><span class="v">${dep.gpu_partitioning || "n/a"}</span></div>
+      <div class="meta-item"><span class="k">Throughput hint</span><span class="v">${dep.throughput_adjustment_hint ?? 'n/a'}</span></div>
+    </div>
+    <div class="inline-note" style="margin-top:10px">${dep.scheduler_notes || ''}</div>
+  `;
+}
+
+async function apiGetJson(url){ const resp = await fetch(url); const data = await resp.json(); if (!resp.ok || !data.ok) throw new Error(data.error || `API error: ${url}`); return data; }
+function formatSourceLinks(urls){ return (urls || []).slice(0,4).map(u => `<a href="${u}" target="_blank" rel="noopener noreferrer">source</a>`).join(" ? "); }
+async function loadBlueprintCatalogs(){ if (!window.location.protocol.startsWith("http")) return; try { const [bp, tpl] = await Promise.all([apiGetJson("/api/catalog/blueprints"), apiGetJson("/api/catalog/blueprint-templates")]); blueprintRecords = bp.records || []; blueprintTemplates = tpl.records || []; populateBlueprintOptions(); } catch(err) { document.getElementById("bp-meta").innerHTML = `<div class="meta-title">Blueprint Loading</div><div class="inline-note" style="color:#fca5a5">${err.message}</div>`; } }
+function populateBlueprintOptions(){ const bpSel = document.getElementById('bp_blueprint_id'); bpSel.innerHTML = blueprintRecords.map(r => `<option value="${r.blueprint_id}">${r.name}</option>`).join(''); const hwSel = document.getElementById('bp_hardware_catalog_id'); hwSel.innerHTML = hardwareRecords.map(r => `<option value="${r.id}">${r.display_name}</option>`).join(''); onBlueprintHardwareChanged(); onBlueprintChanged(); }
+async function onBlueprintChanged(){ const blueprintId = document.getElementById('bp_blueprint_id').value; const templates = blueprintTemplates.filter(t => t.blueprint_id === blueprintId); const tplSel = document.getElementById('bp_template_id'); const prev = tplSel.value; tplSel.innerHTML = templates.map(t => `<option value="${t.template_id}">${t.template_id} — ${t.workload_family}</option>`).join(''); if (templates.some(t => t.template_id === prev)) tplSel.value = prev; try { const bundle = await apiGetJson(`/api/catalog/blueprints/${encodeURIComponent(blueprintId)}`); blueprintBundles[blueprintId] = bundle; blueprintRoles = (await apiGetJson(`/api/catalog/blueprint-roles/${encodeURIComponent(blueprintId)}`)).records || []; renderBlueprintMeta(); renderBlueprintRoles(); } catch(err) { document.getElementById('bp-meta').innerHTML = `<div class="meta-title">Blueprint</div><div class="inline-note" style="color:#fca5a5">${err.message}</div>`; } }
+function onBlueprintTemplateChanged(){ renderBlueprintMeta(); }
+function renderBlueprintMeta(){ const blueprintId = document.getElementById("bp_blueprint_id").value; const templateId = document.getElementById("bp_template_id").value; const bundle = blueprintBundles[blueprintId]; const template = blueprintTemplates.find(t => t.template_id === templateId); if (!bundle || !template) return; const bp = bundle.blueprint; const dep = (bp.reference_deployments || [])[0] || {}; document.getElementById("bp-meta").innerHTML = `<div class="meta-title">${bp.name}</div><div class="meta-grid"><div class="meta-item"><span class="k">Category</span><span class="v">${bp.category || "-"}</span></div><div class="meta-item"><span class="k">Workload family</span><span class="v">${template.workload_family || "-"}</span></div><div class="meta-item"><span class="k">Reference Deployment</span><span class="v">${dep.hardware_label || "n/a"}</span></div><div class="meta-item"><span class="k">Batching Mode</span><span class="v">${template.batching_mode || "n/a"}</span></div><div class="meta-item"><span class="k">Replaceable Roles</span><span class="v">${(bundle.blueprint.pipeline_roles || []).filter(r => r.replaceable).length}</span></div><div class="meta-item"><span class="k">Reference Anchor</span><span class="v">${template.reference_perf_anchor || "-"}</span></div></div><div class="inline-note" style="margin-top:10px">${bp.short_description || ""}</div><div class="pill-row">${(bp.simulation_tags || []).map(x => `<span class="pill">${x}</span>`).join("")}</div><div class="inline-note" style="margin-top:10px">${formatSourceLinks(bp.source_urls)}</div>`; }
+function renderBlueprintRoles(){ const host = document.getElementById("bp-role-bindings"); if (!blueprintRoles.length) { host.innerHTML = `<div class="inline-note">No bindable roles.</div>`; return; } const current = Object.fromEntries(Array.from(host.querySelectorAll("input[data-role-id]")).map(el => [el.dataset.roleId, el.value])); host.innerHTML = blueprintRoles.map(role => `<div class="role-card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:8px"><div><div style="font-weight:700">${role.role_id}</div><div class="inline-note">${role.role_type || ""}</div></div><span class="code-chip">${role.replaceable ? "replaceable" : "fixed"}</span></div><div class="kv-list" style="margin-bottom:10px"><div class="kv-row"><span class="k">Default</span><span class="v">${role.default_model_reference || "-"}</span></div><div class="kv-row"><span class="k">Language Sensitive</span><span class="v">${role.language_sensitive ? "yes" : "no"}</span></div></div><div class="form-group" style="margin-bottom:0"><label>Override model_id</label><input type="text" data-role-id="${role.role_id}" value="${current[role.role_id] || ""}" ${role.replaceable ? "" : "disabled"} placeholder="HF model_id or your own reference"></div><div class="inline-note">${role.notes || ""}</div></div>`).join(""); }
+function onBlueprintHardwareChanged(){ const id = document.getElementById("bp_hardware_catalog_id").value; const record = hardwareRecords.find(r => r.id === id); if (!record) return; document.getElementById("bp-hardware-meta").innerHTML = `<div class="meta-title">Selected Hardware</div><div class="meta-grid"><div class="meta-item"><span class="k">Hardware</span><span class="v">${record.display_name}</span></div><div class="meta-item"><span class="k">GPU Count</span><span class="v">${record.gpu_count}</span></div><div class="meta-item"><span class="k">GPU</span><span class="v">${(gpuById[record.gpu_id] || {}).model || record.gpu_id}</span></div><div class="meta-item"><span class="k">Topology</span><span class="v">${record.topology_class || "-"}</span></div></div>`; const stackSel = document.getElementById("bp_software_stack_id"); stackSel.innerHTML = (record.software_stack_ids || []).map(id => `<option value="${id}">${(stackById[id] || {}).framework || id}</option>`).join(""); const depSel = document.getElementById("bp_deployment_profile_id"); depSel.innerHTML = (record.deployment_profile_ids || []).map(id => `<option value="${id}">${(deploymentById[id] || {}).display_name || id}</option>`).join(""); renderBlueprintStackMeta(); renderBlueprintDeploymentMeta(); stackSel.onchange = renderBlueprintStackMeta; depSel.onchange = renderBlueprintDeploymentMeta; }
+function renderBlueprintStackMeta(){ const stack = stackById[document.getElementById('bp_software_stack_id').value]; if (!stack) { document.getElementById('bp-stack-meta').innerHTML=''; return; } document.getElementById('bp-stack-meta').innerHTML = `<div class="meta-title">Software stack</div><div class="meta-grid"><div class="meta-item"><span class="k">Framework</span><span class="v">${stack.framework}</span></div><div class="meta-item"><span class="k">Runtime family</span><span class="v">${stack.runtime_family}</span></div><div class="meta-item"><span class="k">MoE</span><span class="v">${stack.supports_moe ? 'yes' : 'no'}</span></div><div class="meta-item"><span class="k">Vendor</span><span class="v">${stack.vendor_focus}</span></div></div>`; }
+function renderBlueprintDeploymentMeta(){ const dep = deploymentById[document.getElementById("bp_deployment_profile_id").value]; if (!dep) { document.getElementById("bp-deployment-meta").innerHTML=""; return; } document.getElementById("bp-deployment-meta").innerHTML = `<div class="meta-title">Deployment Profile</div><div class="meta-grid"><div class="meta-item"><span class="k">Mode</span><span class="v">${dep.mode || "-"}</span></div><div class="meta-item"><span class="k">Virtualized</span><span class="v">${dep.is_virtualized ? "yes" : "no"}</span></div><div class="meta-item"><span class="k">GPU Partitioning</span><span class="v">${dep.gpu_partitioning || "-"}</span></div><div class="meta-item"><span class="k">Throughput hint</span><span class="v">${dep.throughput_adjustment_hint ?? "-"}</span></div></div><div class="inline-note" style="margin-top:10px">${dep.scheduler_notes || ""}</div>`; }
+function collectBlueprintOverrides(){ const out = {}; document.querySelectorAll('#bp-role-bindings input[data-role-id]').forEach(el => { if (el.value && !el.disabled) out[el.dataset.roleId] = el.value.trim(); }); return out; }
+async function composeBlueprintYaml(){ if (!window.location.protocol.startsWith("http")) throw new Error("The local UI server is required for the blueprint composer."); const payload = {blueprint_id: document.getElementById("bp_blueprint_id").value, template_id: document.getElementById("bp_template_id").value, scenario_name: document.getElementById("bp_scenario_name").value, hardware_catalog_id: document.getElementById("bp_hardware_catalog_id").value, software_stack_id: document.getElementById("bp_software_stack_id").value, deployment_profile_id: document.getElementById("bp_deployment_profile_id").value, language_code: document.getElementById("bp_language_code").value, language_share: parseFloat(document.getElementById("bp_language_share").value || "0.8"), mean_arrival_rate_per_sec: parseFloat(document.getElementById("bp_arrival_rate").value || "3"), sla_latency_p95_ms: parseFloat(document.getElementById("bp_sla_latency").value || "2200"), monte_carlo_trials: parseInt(document.getElementById("bp_mc_trials").value || "40", 10), time_horizon_sec: parseInt(document.getElementById("bp_horizon_sec").value || "300", 10), planning_profile: document.getElementById("bp_planning_profile").value, model_overrides: collectBlueprintOverrides()}; const resp = await fetch("/api/compose-blueprint-workload", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)}); const data = await resp.json(); if (!resp.ok || !data.ok) throw new Error(data.error || "Blueprint compose error"); lastBlueprintYaml = data.yaml || ""; document.getElementById("bp-yaml-output").textContent = lastBlueprintYaml || "Empty YAML"; return lastBlueprintYaml; }
+async function generateBlueprintYAML(btn){ const prev = btn.textContent; btn.disabled = true; btn.textContent = "Generating..."; try { await composeBlueprintYaml(); } finally { btn.disabled = false; btn.textContent = prev; } }
+async function downloadBlueprintYAML(btn){ await composeBlueprintYaml(); const blob = new Blob([lastBlueprintYaml], {type:'text/yaml;charset=utf-8'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${document.getElementById('bp_scenario_name').value || 'blueprint_workload'}.yaml`; a.click(); URL.revokeObjectURL(a.href); }
+async function copyBlueprintYAML(btn){ const prev = btn.textContent; btn.disabled = true; btn.textContent = "Copying..."; try { await composeBlueprintYaml(); await navigator.clipboard.writeText(lastBlueprintYaml); btn.textContent = "Copied"; setTimeout(()=>btn.textContent = prev, 1200); } catch(err) { alert("Copy error: " + err.message); btn.textContent = prev; } finally { btn.disabled = false; } }
+async function runBlueprintMonteCarlo(btn){ const statusEl = document.getElementById("bp-run-status-output"); const prev = btn.textContent; btn.disabled = true; btn.textContent = "Running..."; try { const yaml = await composeBlueprintYaml(); statusEl.textContent = "Workload simulation is running..."; const resp = await fetch("/api/run", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({yaml})}); const data = await resp.json(); if (!resp.ok || !data.ok) throw new Error(data.error || "Run error"); allResults = Array.isArray(data.results) ? data.results : []; if (allResults.length) { populateResultFilters(); renderResults(allResults); document.getElementById("upload-area").style.display = "none"; document.getElementById("results-area").style.display = "block"; } statusEl.innerHTML = `Done.
+
+Scenario: ${data.scenario_file}
+Result: ${data.result_file}
+Risk: ${data.summary?.risk || '-'}
+Throughput mean: ${data.summary?.throughput_per_sec_mean != null ? data.summary.throughput_per_sec_mean.toFixed(2) : 'n/a'} / sec
+Latency p95: ${data.summary?.latency_p95_ms != null ? data.summary.latency_p95_ms.toFixed(0) : 'n/a'} ms
+SLA hit rate: ${data.summary?.sla_hit_rate_mean != null ? (data.summary.sla_hit_rate_mean*100).toFixed(1)+'%' : 'n/a'}
+24/7 safe cap: ${data.summary?.safe_capacity_24x7_per_sec != null ? data.summary.safe_capacity_24x7_per_sec.toFixed(2) : 'n/a'} / sec
+Procurement band: ${data.summary?.procurement_band || '-'}
+
+<a href="${data.result_download_url}" download>Download Result JSON</a>`; switchTab("results"); } catch(err) { statusEl.textContent = "Run error: " + err.message; } finally { btn.disabled = false; btn.textContent = prev; } }
+let mixedClassCount = 0;
+function addMixedClass(){
+  mixedClassCount++;
+  const id = mixedClassCount;
+  const div = document.createElement('div');
+  div.className = 'form-grid';
+  div.style.marginBottom = '12px';
+  div.style.padding = '12px';
+  div.style.background = 'var(--surface2)';
+  div.style.borderRadius = '10px';
+  div.id = 'mc_' + id;
+  div.innerHTML = `
+    <div class="form-group"><label>Class Name</label><input type="text" id="mc_label_${id}" value="class_${id}"></div>
+    <div class="form-group"><label>Count</label><input type="number" id="mc_count_${id}" value="5"></div>
+    <div class="form-group"><label>Prompt Tokens</label><input type="number" id="mc_prompt_${id}" value="1024"></div>
+    <div class="form-group"><label>Max Output Tokens</label><input type="number" id="mc_output_${id}" value="512"></div>`;
+  document.getElementById('mixed-classes').appendChild(div);
+}
+
+function addYamlLine(lines, key, value, indent=''){
+  lines.push(`${indent}${key}: ${value}`);
+}
+function q(v){ return JSON.stringify(v); }
+function pct(id){ return (parseFloat(document.getElementById(id).value || '0') / 100).toFixed(2); }
+function val(id){ return document.getElementById(id).value; }
+function boolStr(id){ return document.getElementById(id).value; }
+
+let lastYaml = '';
+let formDirty = true;
+
+function setFormDirty(){ formDirty = true; }
+function generateYAML(){
+  const lines = [];
+  lines.push(`# Generated scenario - ${new Date().toLocaleString("en-US")}`);
+  addYamlLine(lines, 'scenario_name', q(val('f_scenario_name')));
+
+  const modelSource = val('f_model_source');
+  addYamlLine(lines, 'model_source', q(modelSource));
+  if (modelSource === 'huggingface') {
+    addYamlLine(lines, 'model_id', q(val('hf_model_id')));
+    if (val('hf_revision').trim()) addYamlLine(lines, 'model_revision', q(val('hf_revision').trim()));
+    addYamlLine(lines, 'model_local_files_only', boolStr('hf_local_only'));
+  } else if (modelSource === 'inline') {
+    lines.push('model_config:');
+    addYamlLine(lines, 'name', q(val('in_name')), '  ');
+    addYamlLine(lines, 'total_params_billions', val('in_total_params'), '  ');
+    addYamlLine(lines, 'active_params_billions', val('in_active_params'), '  ');
+    addYamlLine(lines, 'num_hidden_layers', val('in_layers'), '  ');
+    addYamlLine(lines, 'hidden_size', val('in_hidden_size'), '  ');
+    addYamlLine(lines, 'head_dim', val('in_head_dim'), '  ');
+    addYamlLine(lines, 'num_attention_heads', val('in_attn_heads'), '  ');
+    addYamlLine(lines, 'num_key_value_heads', val('in_kv_heads'), '  ');
+    addYamlLine(lines, 'intermediate_size', val('in_intermediate'), '  ');
+    addYamlLine(lines, 'moe_intermediate_size', val('in_moe_intermediate'), '  ');
+    addYamlLine(lines, 'num_experts', val('in_num_experts'), '  ');
+    addYamlLine(lines, 'num_experts_per_tok', val('in_experts_per_tok'), '  ');
+    addYamlLine(lines, 'vocab_size', val('in_vocab'), '  ');
+    addYamlLine(lines, 'max_position_embeddings', val('in_max_pos'), '  ');
+    addYamlLine(lines, 'is_moe', boolStr('in_is_moe'), '  ');
+  }
+
+  addYamlLine(lines, 'hardware_catalog_id', q(val('f_hardware_catalog_id')));
+  addYamlLine(lines, 'software_stack_id', q(val('f_software_stack_id')));
+  addYamlLine(lines, 'deployment_profile_id', q(val('f_deployment_profile_id')));
+  addYamlLine(lines, 'weight_precision', q(val('f_weight_precision')));
+  addYamlLine(lines, 'kv_cache_precision', q(val('f_kv_cache_precision')));
+  addYamlLine(lines, 'tensor_parallel_degree', val('f_tp'));
+  addYamlLine(lines, 'runtime_overhead_ratio', (parseFloat(val('f_overhead'))/100).toFixed(2));
+  addYamlLine(lines, 'max_vram_utilization_target', (parseFloat(val('f_util'))/100).toFixed(2));
+  addYamlLine(lines, 'safety_headroom_ratio', (parseFloat(val('f_headroom'))/100).toFixed(2));
+
+  const wl = val('f_workload_type');
+  addYamlLine(lines, 'workload_type', q(wl));
+  lines.push('workload:');
+  if (wl === 'fixeded_batch') {
+    addYamlLine(lines, 'prompt_tokens', val('fb_prompt'), '  ');
+    addYamlLine(lines, 'max_output_tokens', val('fb_output'), '  ');
+    addYamlLine(lines, 'num_parallel_jobs', val('fb_jobs'), '  ');
+  } else if (wl === 'agentic') {
+    addYamlLine(lines, 'initial_prompt_tokens', val('ag_prompt'), '  ');
+    addYamlLine(lines, 'max_turns_per_run', val('ag_turns'), '  ');
+    addYamlLine(lines, 'tool_call_probability', pct('ag_toolprob'), '  ');
+    addYamlLine(lines, 'tool_result_tokens', val('ag_toolresult'), '  ');
+    addYamlLine(lines, 'assistant_response_tokens', val('ag_response'), '  ');
+    addYamlLine(lines, 'stop_probability_per_turn', pct('ag_stop'), '  ');
+    addYamlLine(lines, 'max_total_tokens_per_run', val('ag_maxtoken'), '  ');
+    addYamlLine(lines, 'num_parallel_agents', val('ag_agents'), '  ');
+    addYamlLine(lines, 'enable_max_context_cap', 'true', '  ');
+    addYamlLine(lines, 'max_context_cap', val('ag_maxtoken'), '  ');
+  } else if (wl === 'mixed_batch') {
+    lines.push('  classes:');
+    for (let i = 1; i <= mixedClassCount; i++) {
+      if (!document.getElementById('mc_' + i)) continue;
+      lines.push(`    - label: ${q(val('mc_label_' + i))}`);
+      addYamlLine(lines, 'prompt_tokens', val('mc_prompt_' + i), '      ');
+      addYamlLine(lines, 'max_output_tokens', val('mc_output_' + i), '      ');
+      addYamlLine(lines, 'count', val('mc_count_' + i), '      ');
+    }
+  } else if (wl === 'hybrid') {
+    lines.push('  fixeded_batch:');
+    addYamlLine(lines, 'prompt_tokens', val('hy_prompt'), '    ');
+    addYamlLine(lines, 'max_output_tokens', val('hy_output'), '    ');
+    addYamlLine(lines, 'num_parallel_jobs', val('hy_jobs'), '    ');
+    lines.push('  agentic:');
+    addYamlLine(lines, 'initial_prompt_tokens', val('hy_ag_prompt'), '    ');
+    addYamlLine(lines, 'max_turns_per_run', val('hy_ag_turns'), '    ');
+    addYamlLine(lines, 'tool_call_probability', pct('hy_ag_toolprob'), '    ');
+    addYamlLine(lines, 'tool_result_tokens', val('hy_ag_tool'), '    ');
+    addYamlLine(lines, 'assistant_response_tokens', val('hy_ag_resp'), '    ');
+    addYamlLine(lines, 'stop_probability_per_turn', pct('hy_ag_stop'), '    ');
+    addYamlLine(lines, 'max_total_tokens_per_run', val('hy_ag_max'), '    ');
+    addYamlLine(lines, 'num_parallel_agents', val('hy_ag_agents'), '    ');
+  } else if (wl === 'human_in_the_loop') {
+    addYamlLine(lines, 'system_prompt_tokens', val('hitl_system'), '  ');
+    addYamlLine(lines, 'num_concurrent_sessions', val('hitl_sessions'), '  ');
+    addYamlLine(lines, 'min_rounds', val('hitl_min_rounds'), '  ');
+    addYamlLine(lines, 'max_rounds', val('hitl_max_rounds'), '  ');
+    addYamlLine(lines, 'user_message_tokens', val('hitl_user'), '  ');
+    addYamlLine(lines, 'assistant_response_tokens', val('hitl_assistant'), '  ');
+    addYamlLine(lines, 'tool_call_probability', pct('hitl_toolprob'), '  ');
+    addYamlLine(lines, 'num_tool_calls_per_round', val('hitl_tool_calls'), '  ');
+    addYamlLine(lines, 'tool_output_tokens', val('hitl_tool_output'), '  ');
+    addYamlLine(lines, 'enable_context_summarization', boolStr('hitl_sum'), '  ');
+    addYamlLine(lines, 'summarization_trigger_tokens', val('hitl_sum_trigger'), '  ');
+    addYamlLine(lines, 'summarization_compression_ratio', val('hitl_sum_ratio'), '  ');
+    addYamlLine(lines, 'enable_old_turn_pruning', boolStr('hitl_prune'), '  ');
+    addYamlLine(lines, 'pruning_keep_last_n_turns', val('hitl_keep_turns'), '  ');
+    addYamlLine(lines, 'enable_tool_output_truncation', boolStr('hitl_trunc'), '  ');
+    addYamlLine(lines, 'tool_output_max_tokens', val('hitl_trunc_limit'), '  ');
+    addYamlLine(lines, 'hard_context_cap', val('hitl_context_window'), '  ');
+  }
+
+  addYamlLine(lines, 'monte_carlo_enabled', boolStr('f_mc'));
+  addYamlLine(lines, 'monte_carlo_iterations', val('f_mc_iter'));
+  addYamlLine(lines, 'random_seed', val('f_seed'));
+  addYamlLine(lines, 'percentile_outputs', '[50, 90, 95, 99]');
+
+  lastYaml = lines.join('\n') + '\n';
+  formDirty = false;
+  document.getElementById('yaml-output').textContent = lastYaml;
+  const scenarioName = (val('f_scenario_name') || 'scenario').trim();
+  const scenarioFile = `scenarios/${scenarioName}.yaml`;
+  const runCommand = `python run_all.py ${scenarioFile}`;
+  document.getElementById('run-command-output').textContent = runCommand;
+}
+
+function downloadYAML(){
+  generateYAML();
+  const name = val('f_scenario_name') || 'scenario';
+  const blob = new Blob([lastYaml], {type:'text/yaml'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name + '.yaml';
+  a.click();
+}
+
+function copyYAML(btn){
+  generateYAML();
+  navigator.clipboard.writeText(lastYaml).then(() => {
+    const prev = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = prev, 1400);
+  });
+}
+
+async function previewHuggingFaceModel(btn){
+  if (!window.location.protocol.startsWith('http')) {
+    alert('This feature requires the local UI server. Open the interface at http://127.0.0.1:8877 or on the actual Docker-mapped port.');
+    return;
+  }
+  const modelId = val('hf_model_id').trim();
+  const revision = val('hf_revision').trim();
+  const localOnly = val('hf_local_only') === 'true';
+  const box = document.getElementById('hf-preview-meta');
+  if (!modelId) {
+    box.style.display = 'block';
+    box.innerHTML = '<div class="meta-title">Hugging Face Model Preview</div><div class="inline-note">Enter a model_id value.</div>';
+    return;
+  }
+
+  const prevText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Loading...';
+  box.style.display = 'block';
+  box.innerHTML = '<div class="meta-title">Hugging Face Model Preview</div><div class="inline-note">Fetching parameters...</div>';
+
+  try {
+    const resp = await fetch('/api/model-preview', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({model_id: modelId, revision: revision, local_files_only: localOnly})
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      throw new Error(data.error || 'Unknown backend error');
+    }
+    const m = data.model || {};
+    box.innerHTML = `
+      <div class="meta-title">Hugging Face Model Preview</div>
+      <div class="meta-grid">
+        <div class="meta-item"><span class="k">Name</span><span class="v">${m.name || modelId}</span></div>
+        <div class="meta-item"><span class="k">Total Parameters</span><span class="v">${m.total_params_billions ?? 'n/a'} B</span></div>
+        <div class="meta-item"><span class="k">Active Parameters</span><span class="v">${m.active_params_billions ?? 'n/a'} B</span></div>
+        <div class="meta-item"><span class="k">Layers</span><span class="v">${m.num_hidden_layers ?? 'n/a'}</span></div>
+        <div class="meta-item"><span class="k">Hidden size</span><span class="v">${m.hidden_size ?? 'n/a'}</span></div>
+        <div class="meta-item"><span class="k">Head dim</span><span class="v">${m.head_dim ?? 'n/a'}</span></div>
+        <div class="meta-item"><span class="k">Attention heads</span><span class="v">${m.num_attention_heads ?? 'n/a'}</span></div>
+        <div class="meta-item"><span class="k">KV heads</span><span class="v">${m.num_key_value_heads ?? 'n/a'}</span></div>
+        <div class="meta-item"><span class="k">Intermediate</span><span class="v">${m.intermediate_size ?? 'n/a'}</span></div>
+        <div class="meta-item"><span class="k">MoE experts</span><span class="v">${m.num_experts ?? 0}</span></div>
+        <div class="meta-item"><span class="k">Experts/token</span><span class="v">${m.num_experts_per_tok ?? 0}</span></div>
+        <div class="meta-item"><span class="k">Max positions</span><span class="v">${m.max_position_embeddings ?? 'n/a'}</span></div>
+      </div>
+      <div class="inline-note" style="margin-top:10px">The run will use this normalized model config, not the built-in Qwen fallback.</div>
+    `;
+  } catch(err) {
+    box.innerHTML = `<div class="meta-title">Hugging Face Model Preview</div><div class="inline-note" style="color:#fca5a5">Error: ${err.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prevText;
+  }
+}
+
+async function runMonteCarlo(btn){
+  generateYAML();
+  const statusEl = document.getElementById('run-status-output');
+  if (!window.location.protocol.startsWith('http')) {
+    statusEl.textContent = 'This button requires the local UI server. Start it from the project root with: python ui_server.py, then open http://127.0.0.1:8765.';
+    return;
+  }
+
+  const previousText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Running...';
+  statusEl.textContent = 'Monte Carlo run in progress...';
+
+  try {
+    const resp = await fetch('/api/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({yaml: lastYaml})
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      throw new Error(data.error || 'Unknown backend error');
+    }
+
+    allResults = Array.isArray(data.results) ? data.results : [];
+    if (allResults.length) {
+      populateResultFilters();
+      renderResults(allResults);
+      document.getElementById('upload-area').style.display = 'none';
+      document.getElementById('results-area').style.display = 'block';
+    }
+
+    statusEl.innerHTML = `Done.
+
+Scenario: ${data.scenario_file}
+Result: ${data.result_file}
+Risk: ${data.summary?.risk || '-'}
+OOM Probability: ${(((data.summary?.oom_probability) || 0) * 100).toFixed(2)}%
+Recommended Max Concurrency: ${data.summary?.max_concurrency ?? 'n/a'}
+
+<a href="${data.result_download_url}" download>Download Result JSON</a>`;
+    switchTab('results');
+  } catch (err) {
+    statusEl.textContent = 'Run error: ' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = previousText;
+  }
+}
+
+let allResults = [];
+const uploadArea = document.getElementById('upload-area');
+uploadArea.addEventListener('dragover', e => {e.preventDefault(); uploadArea.style.borderColor='var(--accent)'; uploadArea.style.background='var(--accent-glow)';});
+uploadArea.addEventListener('dragleave', () => {uploadArea.style.borderColor='var(--border)'; uploadArea.style.background='transparent';});
+uploadArea.addEventListener('drop', e => {e.preventDefault(); uploadArea.style.borderColor='var(--border)'; uploadArea.style.background='transparent'; const f = e.dataTransfer.files[0]; if (f) readResultsFile(f);});
+function loadResults(e){ const f = e.target.files[0]; if (f) readResultsFile(f); }
+function readResultsFile(file){
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      let text = e.target.result;
+      const idx = text.indexOf('[');
+      if (idx > 0) text = text.substring(idx);
+      allResults = JSON.parse(text);
+      populateResultFilters();
+      renderResults(allResults);
+      document.getElementById('upload-area').style.display = 'none';
+      document.getElementById('results-area').style.display = 'block';
+    } catch(err){ alert('Error while processing JSON: ' + err.message); }
+  };
+  reader.readAsText(file);
+}
+
+function displayHardwareLabel(r){
+  return r.hardware_profile || r.hardware_catalog_id || '-';
+}
+function displayModelLabel(r){
+  return r.model_id || r.model_source || 'builtin';
+}
+function populateResultFilters(){
+  const hwVals = [...new Set(allResults.map(displayHardwareLabel))].sort();
+  const modelVals = [...new Set(allResults.map(displayModelLabel))].sort();
+  document.getElementById('filter-hw').innerHTML = '<option value="all">All Hardware</option>' + hwVals.map(v => `<option value="${v}">${v}</option>`).join('');
+  document.getElementById('filter-model').innerHTML = '<option value="all">All Models</option>' + modelVals.map(v => `<option value="${v}">${v}</option>`).join('');
+}
+function filterResults(){
+  const hw = document.getElementById('filter-hw').value;
+  const model = document.getElementById('filter-model').value;
+  const risk = document.getElementById('filter-risk').value;
+  let filtered = allResults;
+  if (hw !== 'all') filtered = filtered.filter(r => displayHardwareLabel(r) === hw);
+  if (model !== 'all') filtered = filtered.filter(r => displayModelLabel(r) === model);
+  if (risk !== 'all') filtered = filtered.filter(r => r.qualitative_risk_level === risk);
+  renderResults(filtered);
+}
+function safeNumber(v){ return typeof v === 'number' && !Number.isNaN(v) ? v : 0; }
+function renderProcurementSummary(results){
+  const summaryHost = document.getElementById('procurement-summary');
+  const compareHost = document.getElementById('procurement-compare');
+  const workloadResults = results.filter(r => r.result_type === 'workload_simulation');
+  if (!workloadResults.length) { summaryHost.innerHTML = ''; compareHost.innerHTML=''; return; }
+  const bestThroughput = [...workloadResults].sort((a,b)=>safeNumber(b.throughput_per_sec_mean)-safeNumber(a.throughput_per_sec_mean))[0];
+  const bestSafe = [...workloadResults].sort((a,b)=>safeNumber(b.safe_capacity_24x7_per_sec)-safeNumber(a.safe_capacity_24x7_per_sec))[0];
+  const lowestLatency = [...workloadResults].sort((a,b)=>safeNumber(a.latency_p95_ms)-safeNumber(b.latency_p95_ms))[0];
+  const riskRank = {LOW:0, MEDIUM:1, HIGH:2, CRITICAL:3, UNKNOWN:4};
+  const safest = [...workloadResults].sort((a,b)=> (riskRank[(a.qualitative_risk_level||'UNKNOWN')] ?? 4) - (riskRank[(b.qualitative_risk_level||'UNKNOWN')] ?? 4) || safeNumber(b.safe_capacity_24x7_per_sec)-safeNumber(a.safe_capacity_24x7_per_sec))[0];
+  summaryHost.innerHTML = `<div class="summary-grid">
+    <div class="summary-card"><h4>Legnagyobb throughput</h4><div class="big">${safeNumber(bestThroughput.throughput_per_sec_mean).toFixed(2)}/s</div><div class="sub">${bestThroughput.scenario_name || '-'} · ${bestThroughput.hardware_catalog_id || '-'}<br>Band: ${bestThroughput.procurement_band || '-'}</div></div>
+    <div class="summary-card"><h4>Best 24/7 Safe Capacity</h4><div class="big">${safeNumber(bestSafe.safe_capacity_24x7_per_sec).toFixed(2)}/s</div><div class="sub">${bestSafe.scenario_name || '-'} · ${bestSafe.hardware_catalog_id || '-'}<br>Arrival target: ${safeNumber(bestSafe.configured_arrival_rate_per_sec).toFixed(2)}/s</div></div>
+    <div class="summary-card"><h4>Legkisebb p95 latency</h4><div class="big">${safeNumber(lowestLatency.latency_p95_ms).toFixed(0)} ms</div><div class="sub">${lowestLatency.scenario_name || '-'} · ${lowestLatency.hardware_catalog_id || '-'}<br>Runtime: ${lowestLatency.runtime_family || '-'}</div></div>
+    <div class="summary-card"><h4>Safest Configuration</h4><div class="big">${safest.qualitative_risk_level || 'UNKNOWN'}</div><div class="sub">${safest.scenario_name || '-'} · ${safest.hardware_catalog_id || '-'}<br>${safest.recommended_action || ''}</div></div>
+  </div>`;
+  const sorted = [...workloadResults].sort((a,b)=>safeNumber(b.safe_capacity_24x7_per_sec)-safeNumber(a.safe_capacity_24x7_per_sec)).slice(0,8);
+  compareHost.innerHTML = `<div class="card" style="margin-bottom:0"><div class="card-title">Procurement Comparison</div><div class="card-subtitle">Top results ranked by 24/7-safe capacity, risk, and bottleneck. This view is aimed at procurement decisions, not just raw throughput.</div><div class="compare-table-wrap"><table class="compare-table"><thead><tr><th>Scenario</th><th>HW</th><th>Planning</th><th>Safe 24/7 cap</th><th>Target</th><th>Gap</th><th>Lat p95</th><th>GPU p95</th><th>Band</th><th>Bottleneck</th></tr></thead><tbody>${sorted.map(r => `<tr><td>${r.scenario_name || '-'}</td><td>${r.hardware_catalog_id || '-'}</td><td>${r.planning_profile || 'baseline'}</td><td>${safeNumber(r.safe_capacity_24x7_per_sec).toFixed(2)}/s</td><td>${safeNumber(r.configured_arrival_rate_per_sec).toFixed(2)}/s</td><td>${safeNumber(r.capacity_gap_per_sec).toFixed(2)}/s</td><td>${safeNumber(r.latency_p95_ms).toFixed(0)} ms</td><td>${(safeNumber(r.gpu_util_p95)*100).toFixed(0)}%</td><td><span class="band-pill ${r.procurement_band || ''}">${r.procurement_band || '-'}</span></td><td>${r.bottleneck_stage || '-'}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+function renderResults(results){
+  const grid = document.getElementById('results-grid');
+  document.getElementById('results-count').textContent = `${results.length} results`;
+  renderProcurementSummary(results);
+  grid.innerHTML = '';
+  results.forEach(r => {
+    if (r.result_type === 'workload_simulation') {
+      const risk = r.qualitative_risk_level || 'LOW';
+      const card = document.createElement('div');
+      card.className = 'result-card';
+      card.innerHTML = `
+        <div class="rc-header"><div><div class="rc-scenario">${r.scenario_name || r.workload_id || '-'}</div><div class="rc-sub">${r.hardware_catalog_id || '-'}<br>${r.runtime_family || '-'} · ${r.execution_mode || '-'}</div></div><span class="risk-badge risk-${risk}">${risk}</span></div>
+        <div class="metric-grid">
+          <div class="metric"><div class="metric-label">Throughput mean</div><div class="metric-value">${safeNumber(r.throughput_per_sec_mean).toFixed(2)}/s</div></div>
+          <div class="metric"><div class="metric-label">Latency p95</div><div class="metric-value">${safeNumber(r.latency_p95_ms).toFixed(0)} ms</div></div>
+          <div class="metric"><div class="metric-label">Latency p99</div><div class="metric-value">${safeNumber(r.latency_p99_ms).toFixed(0)} ms</div></div>
+          <div class="metric"><div class="metric-label">Queue wait p95</div><div class="metric-value">${safeNumber(r.queue_wait_p95_ms).toFixed(0)} ms</div></div>
+          <div class="metric"><div class="metric-label">SLA hit rate</div><div class="metric-value">${(safeNumber(r.sla_hit_rate_mean)*100).toFixed(1)}%</div></div>
+          <div class="metric"><div class="metric-label">Drop rate</div><div class="metric-value">${(safeNumber(r.drop_rate_mean)*100).toFixed(2)}%</div></div>
+          <div class="metric"><div class="metric-label">GPU util mean</div><div class="metric-value">${(safeNumber(r.gpu_util_mean)*100).toFixed(1)}%</div></div>
+          <div class="metric"><div class="metric-label">CPU util mean</div><div class="metric-value">${(safeNumber(r.cpu_util_mean)*100).toFixed(1)}%</div></div>
+          <div class="metric"><div class="metric-label">Peak inflight p95</div><div class="metric-value">${safeNumber(r.peak_inflight_p95).toFixed(0)}</div></div>
+          <div class="metric"><div class="metric-label">24/7 safe cap</div><div class="metric-value">${safeNumber(r.safe_capacity_24x7_per_sec).toFixed(2)}/s</div></div>
+          <div class="metric"><div class="metric-label">Arrival target</div><div class="metric-value">${safeNumber(r.configured_arrival_rate_per_sec).toFixed(2)}/s</div></div>
+          <div class="metric"><div class="metric-label">Procurement band</div><div class="metric-value">${r.procurement_band || '-'}</div></div>
+          <div class="metric"><div class="metric-label">Bottleneck</div><div class="metric-value">${r.bottleneck_stage || '-'}</div></div>
+          <div class="metric"><div class="metric-label">Stack</div><div class="metric-value">${r.software_stack_id || '-'}</div></div>
+          <div class="metric"><div class="metric-label">MIG</div><div class="metric-value">${r.mig_profile || 'none'}</div></div>
+        </div>
+        <div class="bar-chart">
+          <div class="bar-row"><span class="bar-label">GPU util.</span><div class="bar-track"><div class="bar-fill weights" style="width:${Math.min(safeNumber(r.gpu_util_p95)*100,100)}%"><span class="bar-pct">${(safeNumber(r.gpu_util_p95)*100).toFixed(0)}%</span></div></div></div>
+          <div class="bar-row"><span class="bar-label">CPU util.</span><div class="bar-track"><div class="bar-fill kvcache" style="width:${Math.min(safeNumber(r.cpu_util_p95)*100,100)}%"><span class="bar-pct">${(safeNumber(r.cpu_util_p95)*100).toFixed(0)}%</span></div></div></div>
+          <div class="bar-row"><span class="bar-label">SLA hit</span><div class="bar-track"><div class="bar-fill overhead" style="width:${Math.min(safeNumber(r.sla_hit_rate_p95)*100,100)}%"><span class="bar-pct">${(safeNumber(r.sla_hit_rate_p95)*100).toFixed(0)}%</span></div></div></div>
+        </div>
+        <div class="inline-note" style="margin-top:10px"><strong>Recommendation:</strong> ${r.recommended_action || 'No specific recommendation.'}</div>
+        ${(r.model_bindings && Object.keys(r.model_bindings).length) ? `<div class="inline-note" style="margin-top:10px">Model bindings: ${Object.entries(r.model_bindings).map(([k,v]) => `${k}→${v}`).join(' | ')}</div>` : ''}
+        ${(r.notes && r.notes.length) ? `<ul class="notes-list">${r.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
+      `;
+      grid.appendChild(card);
+      return;
+    }
+    const shortScenario = (r.scenario_name || '').split('__')[0] || '-';
+    const hwLabel = displayHardwareLabel(r);
+    const modelLabel = displayModelLabel(r);
+    const totalVram = safeNumber(r.total_system_vram_gb);
+    const weightGb = safeNumber(r.weight_memory_gb);
+    const kvMean = safeNumber(r.kv_cache_vram_mean_gb);
+    const kvP95 = safeNumber(r.kv_cache_vram_p95_gb);
+    const overheadGb = safeNumber(r.runtime_overhead_mean_gb);
+    const perGpuP95 = safeNumber(r.per_gpu_vram_p95_gb);
+    const perGpuCap = safeNumber(r.vram_per_gpu_gb);
+    const wPct = totalVram ? weightGb/totalVram*100 : 0;
+    const kvPct = totalVram ? kvMean/totalVram*100 : 0;
+    const ohPct = totalVram ? overheadGb/totalVram*100 : 0;
+    const gpuUtil = perGpuCap ? perGpuP95/perGpuCap*100 : 0;
+    const risk = r.qualitative_risk_level || 'LOW';
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    card.innerHTML = `
+      <div class="rc-header"><div><div class="rc-scenario">${shortScenario}</div><div class="rc-sub">${hwLabel}<br>${modelLabel}</div></div><span class="risk-badge risk-${risk}">${risk}</span></div>
+      <div class="metric-grid"><div class="metric"><div class="metric-label">Weights</div><div class="metric-value">${weightGb.toFixed(1)} GB</div></div><div class="metric"><div class="metric-label">KV cache mean</div><div class="metric-value">${kvMean.toFixed(1)} GB</div></div><div class="metric"><div class="metric-label">KV cache p95</div><div class="metric-value">${kvP95.toFixed(1)} GB</div></div><div class="metric"><div class="metric-label">Overhead</div><div class="metric-value">${overheadGb.toFixed(1)} GB</div></div><div class="metric"><div class="metric-label">Per-GPU p95</div><div class="metric-value">${perGpuP95.toFixed(1)} / ${perGpuCap || 'n/a'} GB</div></div><div class="metric"><div class="metric-label">OOM Probability</div><div class="metric-value">${(safeNumber(r.estimated_oom_probability)*100).toFixed(1)}%</div></div><div class="metric"><div class="metric-label">Stack</div><div class="metric-value">${r.software_stack_id || '-'}</div></div><div class="metric"><div class="metric-label">Deployment</div><div class="metric-value">${r.deployment_profile_id || '-'}</div></div></div>
+      <div class="bar-chart"><div class="bar-row"><span class="bar-label">Weights</span><div class="bar-track"><div class="bar-fill weights" style="width:${Math.min(wPct,100)}%"><span class="bar-pct">${wPct.toFixed(0)}%</span></div></div></div><div class="bar-row"><span class="bar-label">KV cache</span><div class="bar-track"><div class="bar-fill kvcache" style="width:${Math.min(kvPct*3,100)}%"><span class="bar-pct">${kvPct.toFixed(1)}%</span></div></div></div><div class="bar-row"><span class="bar-label">Overhead</span><div class="bar-track"><div class="bar-fill overhead" style="width:${Math.min(ohPct*3,100)}%"><span class="bar-pct">${ohPct.toFixed(1)}%</span></div></div></div><div class="bar-row"><span class="bar-label">GPU util.</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(gpuUtil,100)}%;background:linear-gradient(90deg,${gpuUtil>80?'#ef4444,#f87171':gpuUtil>65?'#eab308,#facc15':'#22c55e,#4ade80'})"><span class="bar-pct">${gpuUtil.toFixed(0)}%</span></div></div></div></div>
+      ${(r.notes && r.notes.length) ? `<ul class="notes-list">${r.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
+    `;
+    grid.appendChild(card);
+  });
+}
+
+
+function init(){
+  populateVendorFilter();
+  refreshHardwareOptions();
+  switchModelSource();
+  switchWorkload();
+  addMixedClass();
+  addMixedClass();
+  generateYAML();
+  loadBlueprintCatalogs();
+}
+init();
+</script>
+</body>
+</html>
